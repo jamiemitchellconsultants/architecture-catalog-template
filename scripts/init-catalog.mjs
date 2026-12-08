@@ -67,8 +67,8 @@ function parseArguments(argv) {
     else if (option === "--contact-route") contactRoute = value.trim();
     else {
       const login = value.trim().replace(/^@/, "");
-      if (LOGIN.test(login)) stewards.push(login);
-      else problems.push(`"${value}" is not a GitHub login or org/team`);
+      if (!LOGIN.test(login)) problems.push(`"${value}" is not a GitHub login or org/team`);
+      else if (!stewards.some((known) => known.toLowerCase() === login.toLowerCase())) stewards.push(login);
     }
   }
   if (!name) problems.push("--name is required");
@@ -107,14 +107,24 @@ function plannedCatalog(root, { name, contactRoute }) {
   return { files, removed, kept };
 }
 
+// Indent, a pattern of escaped or non-space characters, its owners, then an optional trailing comment.
+const CODEOWNERS_RULE = /^(\s*)((?:\\.|[^\s\\])+)((?:\s+[^\s#]+)*)(\s+#.*)?\s*$/;
+
 /**
  * @param {string} text  CODEOWNERS.
- * @param {string[]} stewards  Logins or org/team, without @.
- * @returns {string} Every rule line's owners replaced by the stewards; comments and blank lines kept (B10).
+ * @param {string[]} stewards  Logins or org/team, without @; a login named twice, in any case, is written once.
+ * @returns {string} Every rule line's owners replaced by the stewards, keeping its pattern (escaped spaces included)
+ *   and any trailing comment; comment lines, blank lines, ownerless rules and lines it cannot parse are kept as they are (B10).
  */
 export function rewriteCodeOwners(text, stewards) {
-  const owners = stewards.map((login) => `@${login}`).join(" ");
-  return text.split("\n").map((line) => (!line.trim() || line.trimStart().startsWith("#") ? line : `${line.trim().split(/\s+/)[0]} ${owners}`)).join("\n");
+  const unique = stewards.filter((login, at) => stewards.findIndex((other) => other.toLowerCase() === login.toLowerCase()) === at);
+  const owners = unique.map((login) => `@${login}`).join(" ");
+  return text.split("\n").map((line) => {
+    if (line.trimStart().startsWith("#")) return line;
+    const rule = line.match(CODEOWNERS_RULE);
+    if (!rule || !rule[3]) return line;
+    return `${rule[1]}${rule[2]} ${owners}${rule[4] ?? ""}`;
+  }).join("\n");
 }
 
 /** Replaces everything before the README's first "## " heading (all of it when there is none). */

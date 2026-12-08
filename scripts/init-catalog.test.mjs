@@ -104,6 +104,21 @@ test("B10: rewrites code owners and keeps comments and blank lines", () => {
   assert.equal(rewriteCodeOwners(text, ["acme-architects", "acme/reviewers"]), "# Default owner\n* @acme-architects @acme/reviewers\n\n# Catalog content\n/catalog/ @acme-architects @acme/reviewers\n");
 });
 
+test("B10: keeps inline comments, escaped spaces and ownerless rules", () => {
+  const text = "* @old # default owner\n/path\\ with\\ space/ @old\n/generated/\n/vendor/ # nobody owns this\n\\#notes @old\n";
+  assert.equal(rewriteCodeOwners(text, ["acme"]), "* @acme # default owner\n/path\\ with\\ space/ @acme\n/generated/\n/vendor/ # nobody owns this\n\\#notes @acme\n");
+});
+
+test("B10: writes a steward named twice only once", () => {
+  assert.equal(rewriteCodeOwners("* @old\n", ["acme", "acme", "Acme", "acme/reviewers"]), "* @acme @acme/reviewers\n");
+});
+
+test("B10: a repeated --steward is reported once", async () => {
+  const root = scratchCopy();
+  const { stewards } = await initCatalog([...ARGS, "--steward", "@acme-architects"], { root });
+  assert.deepEqual(stewards, ["acme-architects"]);
+});
+
 test("B10, B11: the copy's CODEOWNERS names the stewards and its narrative is empty", async () => {
   const root = scratchCopy();
   await initCatalog([...ARGS, "--steward", "@acme/reviewers"], { root });
