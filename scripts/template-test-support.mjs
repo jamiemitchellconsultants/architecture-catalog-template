@@ -68,3 +68,16 @@ export function scratchCopy(origin = "https://github.com/acme/catalog.git") {
   git("commit", "-q", "-m", "copy");
   return root;
 }
+
+/**
+ * The environment for a node --test run started from inside a test. NODE_TEST_CONTEXT is left out:
+ * a nested runner that inherits it reports to a parent that is not listening and exits 0 whatever
+ * its tests do.
+ * @param {Record<string, string>} [extra]  Added to the environment.
+ * @returns {Record<string, string>}
+ */
+export function nestedTestEnv(extra = {}) {
+  const env = { ...process.env, ...extra };
+  delete env.NODE_TEST_CONTEXT;
+  return env;
+}

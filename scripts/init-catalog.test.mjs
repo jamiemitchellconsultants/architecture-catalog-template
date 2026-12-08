@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { entryMarkdown, POSITIVE_SECTIONS, tempDir, writeFiles } from "./catalog/test-support.mjs";
 import { ALREADY_INITIALISED, EMPTY_NARRATIVE, initCatalog, rewriteCodeOwners, SAMPLE_RELEASE_NOTE, templateHistory, templateOnlyTests, USAGE } from "./init-catalog.mjs";
 import { TEMPLATE_MARKER } from "./template-state.mjs";
-import { scratchCopy, treeSnapshot } from "./template-test-support.mjs";
+import { nestedTestEnv, scratchCopy, treeSnapshot } from "./template-test-support.mjs";
 
 const ARGS = ["--name", "Acme catalog", "--contact-route", "Raise an issue in acme/catalog", "--steward", "acme-architects"];
 
@@ -17,6 +17,13 @@ test("treeSnapshot leaves out .git and node_modules, so a scratch copy's snapsho
   const root = tempDir("snapshot-");
   writeFiles(root, { "a.md": "a", ".git/HEAD": "ref", "node_modules/pkg/index.js": "x" });
   assert.deepEqual(Object.keys(treeSnapshot(root)), ["a.md"]);
+});
+
+test("nestedTestEnv lets a nested node --test fail, so B13 can see a copy's failing test", () => {
+  const root = tempDir("nested-");
+  writeFiles(root, { "fails.test.mjs": 'import { test } from "node:test";\ntest("fails", () => { throw new Error("boom"); });\n' });
+  const result = spawnSync(process.execPath, ["--test", "fails.test.mjs"], { cwd: root, encoding: "utf8", env: nestedTestEnv() });
+  assert.notEqual(result.status, 0, result.stdout);
 });
 
 async function refuses(root, argv, pattern) {
@@ -128,10 +135,10 @@ test("B26: the command prints what it removed and kept, and the sample-release n
 test("B13: a copy just initialised passes its own unit tests, and its local acceptance when asked", { timeout: 600_000 }, async () => {
   const root = scratchCopy();
   await initCatalog(ARGS, { root });
-  const unit = spawnSync(process.execPath, ["--test", "scripts/**/*.test.mjs"], { cwd: root, encoding: "utf8", env: { ...process.env, GITHUB_REPOSITORY: "" } });
+  const unit = spawnSync(process.execPath, ["--test", "scripts/**/*.test.mjs"], { cwd: root, encoding: "utf8", env: nestedTestEnv({ GITHUB_REPOSITORY: "" }) });
   assert.equal(unit.status, 0, unit.stdout.slice(-4000));
   if (process.env.CATALOG_COPY_ACCEPTANCE === "1") {
-    const acceptance = spawnSync(process.execPath, ["scripts/acceptance/run.mjs", "local"], { cwd: root, encoding: "utf8" });
+    const acceptance = spawnSync(process.execPath, ["scripts/acceptance/run.mjs", "local"], { cwd: root, encoding: "utf8", env: nestedTestEnv() });
     assert.equal(acceptance.status, 0, acceptance.stdout.slice(-4000));
   }
 });
