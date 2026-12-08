@@ -106,9 +106,12 @@ repository made from this template with "Use this template". Its history paths a
   publishes, then the release's `SemanticIndex` and `CatalogSnapshot` hold every `CatalogEntry` of
   the `SampleCatalog`, among them at least one at each `GuidanceStrength` and both
   `ArchitecturePattern` and `TechnologyChoice` entries.
-- **B2 (P1).** Given the published `SampleCatalog`, when a reader searches with a query the
-  `SampleCatalog`'s Required entry answers, then that entry is among the first five results and is
-  shown as Required. (This is the walkthrough architecture-catalog's #106 asked for.)
+- **B2 (P1).** Given the published `SampleCatalog`, whose `reference-queries.yml` holds at least
+  one query that expects its Required entry, when a reader searches with that query, then the
+  Required entry is among the first five results and is shown as Required. The query is the one
+  written and reviewed with the `SampleCatalog`, not one invented for a test, so the same query also
+  checks the Required entry at every publication through the release's quality report (B5). (This
+  is the walkthrough architecture-catalog's #106 asked for.)
 - **B3 (P1).** Given the `SampleCatalog`, when a reader asks who to ask about any of its entries,
   then the answer names an invented authority and contact route from one of at least three
   `GuidanceDomain`s, which include identity-and-access and integration.
@@ -235,6 +238,7 @@ repository made from this template with "Use this template". Its history paths a
 | U10 | Do the guard tests run in a copy being tried out? | No: they apply only in the template repository, so a team's trial entries do not fail CI. Analyst's call from Jamie's journey. B25. |
 | U11 | Should a copy being tried out be kept away from real tools, such as a pencils-down repository? | No enforcement: a team may well use an isolated synthetic environment, but that is its judgement. The catalog makes its state visible instead (Jamie, 2026-12-08). B30, B31. |
 | U12 | How is Q4 measured? | It is not: Q4 is an informal reminder, accepted as not measurable (Jamie, 2026-12-08, from feature-analyze finding 6). |
+| U13 | Which query does B2's test use? | A reference query of the `SampleCatalog` that expects its Required entry, so the test uses reviewed wording and the same query guards every publication (Jamie, 2026-12-08, from feature-analyze finding 8). B2 keeps its id: its meaning is unchanged. |
 | U9 | Who checks that a name list is complete? | Deferred, out of scope: the list starts from common real organisations and the clean-before-public check is the backstop. |
 
 ### Retired behaviours
@@ -335,7 +339,7 @@ build; neither talks to GitHub.
 | Id | Served by |
 | --- | --- |
 | B1 | Sample fixture; existing publish-index workflow |
-| B2 | Sample fixture (a Required entry with reference queries); existing search |
+| B2 | Sample fixture (a Required entry and a reference query expecting it); existing search and quality report |
 | B3 | Sample fixture (three or more domains with authorities); existing who-to-ask |
 | B4 | Sample fixture vocabulary; existing search filters |
 | B5 | Sample fixture `reference-queries.yml`; existing quality measure |
