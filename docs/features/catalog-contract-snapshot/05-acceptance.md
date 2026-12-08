@@ -294,7 +294,7 @@ Acceptance was run on 2026-12-07:
 | B16 to B20 | Automated, as part of B5, Q1 and Q4: the released snapshot is the rebuild of its revision, and holds only index values | Pass (B5, Q1, Q4) | 2026-12-07 | Claude, automated |
 | B21 | Test pull request #104: adding House identity provider (Required) passed catalog-validation; changing its strength to "Mandatory" failed with `strength: expected one of Required, Preferred, Permitted, Discouraged, Prohibited; found "Mandatory"`; closed unmerged | Pass (B23) | 2026-12-07 | Claude |
 | B22 | Test pull request #104: the reviewer notice named `House identity provider (house-identity-provider), strength: Required` with the instruction to reject a thin entry | Pass (B23) | 2026-12-07 | Claude |
-| B24 | Not observed, accepted by the owner on 2026-12-07: search reads the published index, and no `Required` entry is merged (U18 keeps mandate content out of this feature). The local run covers it with the same code. A walkthrough at the keyboard follows once one is merged: #106 | — | 2026-12-07 | — |
+| B24 | Pass: James Mitchell searched `index-3c94062` of the template, which publishes the `SampleCatalog`'s Required House identity provider: shown as Required and first, alone under `--strength Required`, and named `house-identity-provider (Required)` as Local user accounts' alternative (#2) | Pass (feature #13's deployed B2 check) | 2026-12-08 | James Mitchell |
 | B23 | Automated | Pass | 2026-12-07 | Claude, automated |
 | B25 | Not applicable: skill instructions are the same files locally and deployed | — | 2026-12-07 | — |
 

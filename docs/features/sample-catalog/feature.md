@@ -600,17 +600,23 @@ the walkthrough's known expected results in place of a person, and only misses w
 - **By hand:** James Mitchell approved the tests from
   [their plain-language summary](../../../scripts/acceptance/README.md#feature-13-sample-catalog-and-init-catalog)
   and did the Q4 inspection on 2026-12-08.
-- **Deployed:** not yet run; it runs once #19 has merged and the template has published the sample.
-  Before the merge, the seven deployed checks fail against the inherited catalog, as expected, and
-  every existing deployed check passes.
+- **Deployed, 2026-12-08:** `jamiemitchellconsultants/architecture-catalog-template`, latest release
+  `index-3c94062` (the merge of #19), run by Claude: `npm run acceptance:deployed` (35 tests, all
+  passed, the seven #13 checks among them). The first run failed one check of feature #1 (B17 and
+  B41): its no-match question scores 0.589 against the sample, just above the 0.55 relevance
+  threshold, while the weakest real match among the sample's reference queries scores 0.612. James
+  Mitchell chose to keep the threshold; the deployed check now asks a question the sample has
+  nothing for.
+- **#2, at the keyboard:** James Mitchell walked B2's three steps against `index-3c94062` on
+  2026-12-08; all three passed.
 
 | Id | Local walkthrough | Local executable | Deployed walkthrough | Deployed executable |
 | --- | --- | --- | --- | --- |
-| B1 | Automated | Pass | Pending merge | Pending merge |
-| B2 | Automated (real model) | Pass | Pending merge, at the keyboard for #2 | Pending merge |
-| B3 | Automated | Pass | Pending merge | Pending merge |
-| B4 | Automated | Pass | Pending merge | Pending merge |
-| B5 | Automated (real model) | Pass | Pending merge | Pending merge |
+| B1 | Automated | Pass | Automated | Pass |
+| B2 | Automated (real model) | Pass | Pass: walked by James Mitchell, 2026-12-08 (#2) | Pass |
+| B3 | Automated | Pass | Automated | Pass |
+| B4 | Automated | Pass | Automated | Pass |
+| B5 | Automated (real model) | Pass | Automated | Pass |
 | B6 | Automated | Pass | Not applicable: local only | — |
 | B7 | Automated | Pass | Not applicable: local only | — |
 | B8 | Automated | Pass | Not applicable: local only | — |
@@ -622,8 +628,8 @@ the walkthrough's known expected results in place of a person, and only misses w
 | B13, B33 | Automated | Pass | Not applicable: local only | — |
 | B17 | Automated | Pass | Not applicable: local only | — |
 | B27 | Automated | Pass | Not applicable: local only | — |
-| B30 | Automated (simulated GitHub) | Pass | Pending merge | Pending merge |
-| B31 | Automated | Pass | Pending merge | Pending merge |
+| B30 | Automated (simulated GitHub) | Pass | Automated | Pass |
+| B31 | Automated | Pass | Automated | Pass |
 | B18 | Automated | Pass | Not applicable: local only | — |
 | B22 | Automated | Pass | Not applicable: local only | — |
 | B29 | Automated | Pass | Not applicable: local only | — |
