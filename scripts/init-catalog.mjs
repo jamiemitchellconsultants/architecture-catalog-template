@@ -1,6 +1,6 @@
 // npm run init-catalog: turns a copy of the template into an empty catalog owned by its stewards, once (ADR 0011). It plans every change in memory and writes only when every check passes (Q1).
 
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseDocument } from "yaml";
@@ -8,7 +8,7 @@ import { run as runBuild } from "./catalog/commands/build.mjs";
 import { loadCatalog } from "./catalog/model.mjs";
 import { workingTreeSource } from "./catalog/sources.mjs";
 import { validateCatalog } from "./catalog/validate.mjs";
-import { isInitialised, sampleIds } from "./template-state.mjs";
+import { isInitialised, sampleIds, TEMPLATE_MARKER } from "./template-state.mjs";
 
 /** The template's planning history, which a copy does not inherit (B12). */
 export const templateHistory = ["docs/superpowers", "docs/detailed-implementations"];
@@ -151,23 +151,34 @@ export async function initCatalog(argv, options = {}) {
   if (problems.length > 0) {
     throw new Error(`init-catalog refuses: your own entries would not validate once the SampleCatalog is removed. Move them out of the sample's domains or add the domains they name, then run it again.\n- ${problems.join("\n- ")}`);
   }
+  const rewrite = (path, change) => {
+    try {
+      return [path, change(readFileSync(join(root, path), "utf8"))];
+    } catch (error) {
+      throw new Error(`init-catalog refuses: it cannot rewrite ${path} (${error.code ?? error.message}). Restore it from the template, then run it again.`);
+    }
+  };
+  const rewritten = [
+    rewrite(".github/CODEOWNERS", (text) => rewriteCodeOwners(text, settings.stewards)),
+    rewrite("README.md", (text) => readmeIntro(text, settings.name)),
+    rewrite("AGENTS.md", (text) => agentsLine(text, settings.name)),
+    rewrite(".project-narrative.json", (text) => `${JSON.stringify({ ...JSON.parse(text), title: `${settings.name} — Project Narrative` }, null, 2)}\n`),
+  ];
+  const entries = join(root, "narrative/entries");
+  const fragments = existsSync(entries) ? readdirSync(entries).filter((name) => name.endsWith(".md")) : [];
   const write = (path, text) => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
   };
-  const edit = (path, change) => write(path, change(readFileSync(join(root, path), "utf8")));
   for (const path of plan.removed) rmSync(join(root, path));
   for (const path of ["catalog/catalog.yml", "catalog/reference-queries.yml"]) write(path, plan.files[path]);
-  edit(".github/CODEOWNERS", (text) => rewriteCodeOwners(text, settings.stewards));
-  const entries = join(root, "narrative/entries");
-  for (const name of readdirSync(entries)) if (name.endsWith(".md")) rmSync(join(entries, name));
+  for (const [path, text] of rewritten) write(path, text);
+  for (const name of fragments) rmSync(join(entries, name));
   write("narrative/entries/.gitkeep", "");
   write("Narrative.md", EMPTY_NARRATIVE);
-  edit("README.md", (text) => readmeIntro(text, settings.name));
-  edit("AGENTS.md", (text) => agentsLine(text, settings.name));
-  edit(".project-narrative.json", (text) => `${JSON.stringify({ ...JSON.parse(text), title: `${settings.name} — Project Narrative` }, null, 2)}\n`);
-  for (const path of [...templateHistory, ...templateOnlyTests]) rmSync(join(root, path), { recursive: true, force: true });
+  for (const path of [...templateHistory, ...templateOnlyTests]) if (path !== TEMPLATE_MARKER) rmSync(join(root, path), { recursive: true, force: true });
   await runBuild([], { cwd: root, stdout: () => {}, stderr: () => {}, env: {} });
+  rmSync(join(root, TEMPLATE_MARKER), { force: true });
   return { ...settings, removed: plan.removed, kept: plan.kept };
 }
 

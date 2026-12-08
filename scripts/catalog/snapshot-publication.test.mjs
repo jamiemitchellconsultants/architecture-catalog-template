@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { EXIT, main } from "./cli.mjs";
 import { captureIo, fakeRunner, gitRepoWith, searchCatalogFiles } from "./test-support.mjs";
+import { TEMPLATE_MARKER } from "../template-state.mjs";
 
 const REPOSITORY = "example-org/architecture-catalog";
 const CHECK = "4f711add33108434004a6a8fe0068a5b89d6716d";
@@ -55,4 +56,26 @@ test("Q6: a snapshot from another commit is never released", async () => {
   const c = captureIo({ cwd: repo.root, runner });
   assert.equal(await main(["publish", "create", "--revision", second, "--dir", "dist", "--contract-commit", CHECK], c.io), EXIT.FAILED);
   assert.deepEqual(calls, []);
+});
+
+test("B30: an initialised copy's own entry that shares a sample id is not called sample content; a copy not yet initialised says so", async () => {
+  const describe = async (files) => {
+    const repo = gitRepoWith(files);
+    await buildDist(repo, repo.first);
+    let body;
+    const upload = "https://uploads.github.com/repos/o/r/releases/8/assets";
+    const { runner } = fakeRunner({
+      "POST repos/{owner}/{repo}/releases": (args, options) => {
+        body = JSON.parse(options.input).body;
+        return { id: 8, tag_name: "index-x", upload_url: `${upload}{?name,label}`, assets: [] };
+      },
+      [`POST ${upload}?name=catalog-snapshot.json`]: "{}",
+      [`POST ${upload}?name=semantic-index.json`]: "{}",
+    });
+    const c = captureIo({ cwd: repo.root, runner });
+    assert.equal(await main(["publish", "create", "--revision", repo.first, "--dir", "dist", "--contract-commit", CHECK], c.io), EXIT.OK, c.stderr());
+    return body;
+  };
+  assert.doesNotMatch(await describe(searchCatalogFiles()), /Sample content/, "circuit-breaker is the team's own in an initialised copy");
+  assert.match(await describe({ ...searchCatalogFiles(), [TEMPLATE_MARKER]: "" }), /Sample content: 1 entry in this release is invented sample content/);
 });
