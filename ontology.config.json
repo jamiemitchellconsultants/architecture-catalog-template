@@ -1,6 +1,6 @@
 {
   "ontologyPath": "docs/ontology.md",
-  "namespaceUri": "https://ontology.example/architecture-catalog#",
+  "namespaceUri": "https://ontology.example/architecture-catalog-template#",
   "sections": {
     "required": [
       "Entities",

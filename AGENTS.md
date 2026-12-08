@@ -10,7 +10,7 @@ file, not those.**
 
 ## What this repository is
 
-architecture-catalog: Shared architecture patterns and technology choices for application teams.
+architecture-catalog-template: a GitHub template for a shared catalog of architecture patterns and technology choices. It holds the catalog toolkit and a synthetic sample catalog; copies are made with "Use this template" and initialised once with `npm run init-catalog`. All toolkit work (features, fixes, ADRs, releases) happens here.
 
 ## Git and review discipline
 

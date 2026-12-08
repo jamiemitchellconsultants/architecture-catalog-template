@@ -27,6 +27,7 @@ This document records what was asked, what was decided, why, and what followed.
 | [17](#entry-dev-build-increment-3-concerns-from-guidance-domains-54) | 2026-12-07 | [Dev] Build increment 3: concerns from guidance domains (#54) | product | Guidance domains list their `CatalogConcern` values, validated against the contract's twelve. Each snapshot entry inherits the union of its domains' concerns, in domain order. The two seed domains are given concerns. |
 | [18](#entry-dev-build-increments-4-6-complete-the-catalog-snapshot-build-54) | 2026-12-07 | [Dev] Build increments 4–6: complete the catalog snapshot build (#54) | product | Snapshot entries carry their owning domain, alternatives, agent considerations and sources from the index, and leave out what is empty. |
 | [19](#entry-user-docs-acceptance-catalog-contract-snapshot) | 2026-12-07 | [User] Docs & acceptance: catalog contract snapshot | product | - B3 is accepted by running Pencils Down 1.1.0's own `catalog consult`, fetched at its `v1.1.0` tag, against a local snapshot file and against the latest release. This replaces a person driving Pencils Down's architect phase. |
+| [20](#entry-docs-design-and-plan-for-the-public-catalog-template) | 2026-12-08 | docs: design and plan for the public catalog template | product | - A public GitHub template repository is made once from this repository's `main`, with one fresh initial commit, and becomes the home of all future toolkit work: features, fixes, ADRs and releases. |
 
 ---
 
@@ -629,3 +630,33 @@ The user phase had to show that a contract reader can consult the published snap
 ---
 
 AI-Fingerprint: sha256:3712887c94b1
+
+---
+
+<a id="entry-docs-design-and-plan-for-the-public-catalog-template"></a>
+
+## Entry 20 — 2026-12-08 — docs: design and plan for the public catalog template
+
+*Kind: product. Status: accepted.*
+
+## Context
+
+This repository is about to receive confidential catalog entries. Once it does, nothing derived from its history can be published. Today almost everything in it is generic toolkit: workflows, skills, schemas, scripts and the documents recording how they were designed. Only `catalog/` is specific to an organisation, and it holds one generic pattern and two generic domains. Other repositories already depend on this one, so it cannot be restructured heavily.
+
+## Decision
+
+- A public GitHub template repository is made once from this repository's `main`, with one fresh initial commit, and becomes the home of all future toolkit work: features, fixes, ADRs and releases.
+- This repository becomes a content instance: from the split onwards it changes content only, and its toolkit stays frozen.
+- The template publishes a live sample catalog built from a bundled synthetic seed, following division-ontology's pattern, and gains a one-time `init-catalog` for new copies.
+- Each connected repository is updated once to point at the template. Rejected: consuming a public engine by version, and pushing template changes into instances, because the goal is a one-time restructure, not continuous propagation.
+
+## Consequences
+
+- No toolkit change merges here between this merge and the pull request recording the split in this repository's README and AGENTS.md.
+- Later toolkit fixes reach this repository only if ported by hand.
+- The open toolkit issues move to the template.
+- The template becomes public only after a clean-before-public check and the owner's sign-off.
+
+---
+
+AI-Fingerprint: sha256:0912b57cceca

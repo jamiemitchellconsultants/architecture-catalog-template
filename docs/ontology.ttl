@@ -1,9 +1,9 @@
-@prefix : <https://ontology.example/architecture-catalog#> .
+@prefix : <https://ontology.example/architecture-catalog-template#> .
 @prefix kit: <https://ontology-kit.dev/schema#> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
-: kit:projectName "architecture-catalog" .
+: kit:projectName "architecture-catalog-template" .
 
 :GroupRepository a owl:Class ;
     rdfs:subClassOf kit:ExternalSystem ;

@@ -20,7 +20,7 @@ test(
   { skip: ENABLED ? false : "set CATALOG_CONTRACT_NETWORK=1 to run the real contract check", timeout: 180000 },
   async (t) => {
     const out = join(tempDir(), "catalog-snapshot.json");
-    const c = captureIo({ cwd: ROOT, env: { GITHUB_REPOSITORY: "jamiemitchellconsultants/architecture-catalog" }, contract: defaultContractProcess() });
+    const c = captureIo({ cwd: ROOT, env: { GITHUB_REPOSITORY: "jamiemitchellconsultants/architecture-catalog-template" }, contract: defaultContractProcess() });
     const started = performance.now();
     assert.equal(await main(["snapshot", "--revision", "HEAD", "--out", out], c.io), EXIT.OK, c.stderr());
     assert.equal(await main(["contract-check", out], c.io), EXIT.OK, c.stdout());

@@ -27,7 +27,7 @@ export const NEEDS_DEPLOYED =
   process.env.CATALOG_ACCEPTANCE_DEPLOYED === "1" ? false : "set CATALOG_ACCEPTANCE_DEPLOYED=1, signed in with gh, to run against the deployed catalog";
 
 /** The deployed catalog's repository. */
-export const DEPLOYED_REPOSITORY = process.env.CATALOG_ACCEPTANCE_REPOSITORY ?? "jamiemitchellconsultants/architecture-catalog";
+export const DEPLOYED_REPOSITORY = process.env.CATALOG_ACCEPTANCE_REPOSITORY ?? "jamiemitchellconsultants/architecture-catalog-template";
 
 /** @returns {import("../catalog/types.mjs").ContractProcess} The real git ls-remote and npx, which need GitHub. */
 export const realContract = () => defaultContractProcess();
