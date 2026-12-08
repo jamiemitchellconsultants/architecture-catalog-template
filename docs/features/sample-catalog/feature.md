@@ -245,3 +245,122 @@ repository made from this template with "Use this template". Its history paths a
 - `SampleCatalog` (new): the synthetic catalog bundled with the template as a fixture, for an
   invented organisation. `npm run seed` writes it into `catalog/`; the template's releases publish
   it; toolkit tests read it.
+
+## [Architect] Structure
+
+No new runtime, service or secret. Everything runs where the toolkit already runs: Node 24 on a
+laptop and in GitHub Actions, with releases on GitHub, as ADR 0001 and ADR 0003 record. The
+feature adds a fixture, three small modules, two commands and changes to five existing files.
+
+### Components
+
+| Component | Responsibility | Serves |
+| --- | --- | --- |
+| **Sample fixture** `test/fixtures/sample-catalog/` | The `SampleCatalog`: `catalog.yml`, `applicability-vocabulary.yml`, `reference-queries.yml`, `domains/`, `patterns/`, `technologies/`, and a `README.md` stating it is invented. Its name and contact route say it is a sample. | B1–B5, B8, B31, Q4 |
+| **Names list** `test/fixtures/real-organisations.txt` | One real organisation per line, `#` comments allowed, modelled on the demo's `scenario/real-airlines.txt`. | B7 |
+| **Template state** `scripts/template-state.mjs` | Shared facts: `TEMPLATE_REPOSITORY`, the history paths, `sampleIds()` (ids of every entry and domain in the fixture), `isInitialised(root)` (`scripts/template.test.mjs` is absent), `isTemplateRepository(root, env)` (`GITHUB_REPOSITORY` when set, else the `origin` remote), and `originRepository(root)`. | B6, B7, B15, B25, B27, B28, B29, B30 |
+| **Seed command** `scripts/seed.mjs`, `npm run seed` | `seedCatalog({ root }) -> { written, kept }`. Refuses in an initialised copy. Otherwise writes every fixture file over `catalog/`, leaves files whose ids are not sample ids, then runs the catalog build so generated text is in step. | B29, B28, Q1, Q2 |
+| **Initialiser** `scripts/init-catalog.mjs`, `npm run init-catalog` | `initCatalog(argv, { root }) -> { name, contactRoute, stewards, removed, kept }`; exports `templateHistory` and `templateOnlyTests`. Parses and checks arguments, plans every change in memory, validates the catalog as it would be, and only then writes: `catalog.yml`, an empty `reference-queries.yml`, removal of sample ids, `CODEOWNERS`, the empty narrative, removal of template-only paths, the copy's identity lines, then the catalog build. Prints the sample-release note. | B9–B13, B15, B16, B23, B24, B26, Q1, Q2 |
+| **Guard test** `scripts/template.test.mjs` | Template-only. Outside the template repository each test skips with its reason. In it: `catalog/` equals the seed's output (run on a scratch copy), no kept file names a listed organisation, the fixture README states it is invented. | B6, B7, B8, B25, Q3 |
+| **Test source switch** `scripts/acceptance/support.mjs`, `scripts/catalog/catalog-content.test.mjs` | `approvedCatalogFiles()` reads the fixture, not `catalog/`. The content test keeps only "the repository's own catalog validates"; its seed assertions move to `seed.test.mjs` against the fixture. Any other test found reading the live `catalog/` for content switches the same way. | B13, B21 |
+| **Deployed layer** `scripts/acceptance/run.mjs`, `support.mjs` | `DEPLOYED_REPOSITORY` defaults to `originRepository()`. With no deployed files, the deployed run says so and exits 0. | B17, B27 |
+| **Publication note** `scripts/catalog/publish.mjs`, the publish command | `releaseBody` takes the number of sample entries in the released catalog and adds one line when it is above zero. | B30 |
+| **Empty query set** `scripts/catalog/commands/quality.mjs` | With no reference queries, reports "no reference queries" instead of dividing by zero, and publication continues. | B9, U7 |
+| **README** | "Start a catalog from this template" and "See it with sample data". | B18, B22 |
+
+### Structure
+
+```mermaid
+flowchart LR
+  F[Sample fixture] --> S[seed]
+  F --> T[Guard test]
+  F --> X[Toolkit tests and local acceptance]
+  ST[Template state] --> S
+  ST --> I[init-catalog]
+  ST --> T
+  ST --> P[Publication note]
+  ST --> D[Deployed layer]
+  S --> C[catalog/]
+  I --> C
+  C --> B[catalog build] --> C
+  C --> R[publish-index workflow] --> P --> GR[GitHub release]
+```
+
+`seed` and `init-catalog` share one view of the template's state, so they agree on what a sample
+id is and whether a copy is initialised. Both reuse the existing catalog loader, validator and
+build; neither talks to GitHub.
+
+### Deployment and runtime
+
+#### Environments
+
+| Environment | Where and how it runs | Who can reach it |
+| --- | --- | --- |
+| Local | `npm run seed`, `npm run init-catalog`, `npm test`, `npm run acceptance` on a laptop, offline. | The person with the checkout. |
+| CI | The existing `catalog-check` and `publish-index` workflows in the template and in every copy. | Repository readers see the results. |
+| Releases | GitHub releases of the template (public once Task 7 signs off) and of each copy (as its owners set). | The repository's readers. |
+
+#### Adapters
+
+| Concern | Local | CI | Releases |
+| --- | --- | --- | --- |
+| Which repository am I in | `origin` remote | `GITHUB_REPOSITORY` | n/a |
+| Narrative compile | constant empty output, as division-ontology's `init-division` writes | Narrative action checks it | n/a |
+| Catalog build and validation | the existing toolkit | the existing toolkit | n/a |
+
+#### Architect's calls
+
+- **No deployment questions.** Nothing here signs in, stores data, sends messages, runs on a
+  schedule or needs a new external system; the existing workflows carry it.
+- **"Initialised" is the absence of `scripts/template.test.mjs`.** One marker, read by both
+  commands, with nothing new to write or keep in step.
+- **"In the template" is the repository's identity**, from `GITHUB_REPOSITORY` in CI and the
+  `origin` remote locally, so a copy's CI skips the guard without any setting.
+- **`init-catalog` also rewrites the copy's identity lines**: the README title and introduction,
+  the AGENTS.md "What this repository is" line and the narrative title, so a copy stops describing
+  itself as the template. The schema `$id` and ontology namespace stay the template's: they name
+  the toolkit.
+- **The empty narrative is a constant**, matching what compiling no fragments produces, so
+  `init-catalog` needs no network (Q2).
+
+### Traceability
+
+| Id | Served by |
+| --- | --- |
+| B1 | Sample fixture; existing publish-index workflow |
+| B2 | Sample fixture (a Required entry with reference queries); existing search |
+| B3 | Sample fixture (three or more domains with authorities); existing who-to-ask |
+| B4 | Sample fixture vocabulary; existing search filters |
+| B5 | Sample fixture `reference-queries.yml`; existing quality measure |
+| B6 | Guard test; Seed command on a scratch copy |
+| B7 | Guard test; Names list; Template state history paths |
+| B8 | Guard test; Sample fixture README |
+| B9 | Initialiser; Empty query set |
+| B10 | Initialiser (CODEOWNERS rewrite) |
+| B11 | Initialiser (constant empty narrative) |
+| B12 | Initialiser (`templateHistory`, `templateOnlyTests`) |
+| B13 | Initialiser; Test source switch |
+| B15 | Initialiser; Template state `isInitialised` |
+| B16 | Initialiser argument checks |
+| B17 | Deployed layer |
+| B18 | README |
+| B21 | Test source switch |
+| B22 | README |
+| B23 | Initialiser; Template state `sampleIds` |
+| B24 | Initialiser (validate before writing) |
+| B25 | Guard test; Template state `isTemplateRepository` |
+| B26 | Initialiser (closing note) |
+| B27 | Deployed layer; Template state `originRepository` |
+| B28 | Seed command; Template state `isInitialised` |
+| B29 | Seed command; Template state `sampleIds` |
+| B30 | Publication note; Template state `sampleIds` |
+| B31 | Sample fixture `catalog.yml` |
+| Q1 | Seed command and Initialiser plan in memory before writing |
+| Q2 | No GitHub calls in either command; constant empty narrative |
+| Q3 | Guard test reads tracked files once and runs the seed on one scratch copy |
+| Q4 | Sample fixture; Guard test |
+
+### Decisions
+
+- [ADR 0010: The sample catalog is a bundled fixture that toolkit tests read](../../adr/0010-sample-catalog-as-a-bundled-fixture.md)
+- [ADR 0011: One-time initialiser, with the template's state read from the tree](../../adr/0011-one-time-initialiser-and-template-state.md)
