@@ -215,8 +215,10 @@ repository made from this template with "Use this template". Its history paths a
 - **Q2 (outcome 3, 4).** `init-catalog` and `seed` need no network access and each finish in under
   60 seconds on a developer laptop, after `npm ci`.
 - **Q3 (outcome 2).** The guard tests add under 5 seconds to `npm test`.
-- **Q4 (outcome 2).** No file of the `SampleCatalog` names a real organisation, person, product
-  vendor's customer or internal URL; its links point only at public documentation.
+- **Q4 (outcome 2), informal.** A reminder, not a measure: whoever writes or changes the
+  `SampleCatalog` keeps it free of real people, real organisations' customers and internal URLs,
+  and links only to public documentation. Accepted as not measurable (Jamie, 2026-12-08); B7 and
+  the clean-before-public check catch what they can.
 
 ### Uncertainties
 
@@ -232,6 +234,7 @@ repository made from this template with "Use this template". Its history paths a
 | U8 | Does `init-catalog` reset the `ApplicabilityVocabulary`? | No. Its dimensions are generic and the copy edits them by pull request. Analyst's call. B9. |
 | U10 | Do the guard tests run in a copy being tried out? | No: they apply only in the template repository, so a team's trial entries do not fail CI. Analyst's call from Jamie's journey. B25. |
 | U11 | Should a copy being tried out be kept away from real tools, such as a pencils-down repository? | No enforcement: a team may well use an isolated synthetic environment, but that is its judgement. The catalog makes its state visible instead (Jamie, 2026-12-08). B30, B31. |
+| U12 | How is Q4 measured? | It is not: Q4 is an informal reminder, accepted as not measurable (Jamie, 2026-12-08, from feature-analyze finding 6). |
 | U9 | Who checks that a name list is complete? | Deferred, out of scope: the list starts from common real organisations and the clean-before-public check is the backstop. |
 
 ### Retired behaviours
@@ -363,7 +366,7 @@ build; neither talks to GitHub.
 | Q1 | Seed command and Initialiser plan in memory before writing |
 | Q2 | No GitHub calls in either command; constant empty narrative |
 | Q3 | Guard test reads tracked files once and runs the seed on one scratch copy |
-| Q4 | Sample fixture; Guard test |
+| Q4 | Informal reminder for authors of the Sample fixture; not measured (U12) |
 
 ### Decisions
 
