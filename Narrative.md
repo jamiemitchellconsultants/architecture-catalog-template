@@ -28,6 +28,7 @@ This document records what was asked, what was decided, why, and what followed.
 | [18](#entry-dev-build-increments-4-6-complete-the-catalog-snapshot-build-54) | 2026-12-07 | [Dev] Build increments 4–6: complete the catalog snapshot build (#54) | product | Snapshot entries carry their owning domain, alternatives, agent considerations and sources from the index, and leave out what is empty. |
 | [19](#entry-user-docs-acceptance-catalog-contract-snapshot) | 2026-12-07 | [User] Docs & acceptance: catalog contract snapshot | product | - B3 is accepted by running Pencils Down 1.1.0's own `catalog consult`, fetched at its `v1.1.0` tag, against a local snapshot file and against the latest release. This replaces a person driving Pencils Down's architect phase. |
 | [20](#entry-docs-design-and-plan-for-the-public-catalog-template) | 2026-12-08 | docs: design and plan for the public catalog template | product | - A public GitHub template repository is made once from this repository's `main`, with one fresh initial commit, and becomes the home of all future toolkit work: features, fixes, ADRs and releases. |
+| [21](#entry-chore-give-the-template-its-own-identity) | 2026-12-08 | chore: give the template its own identity | product | - This repository is the public template and the home of all toolkit work from now on; architecture-catalog keeps a frozen toolkit and changes content only. |
 
 ---
 
@@ -660,3 +661,31 @@ This repository is about to receive confidential catalog entries. Once it does, 
 ---
 
 AI-Fingerprint: sha256:0912b57cceca
+
+---
+
+<a id="entry-chore-give-the-template-its-own-identity"></a>
+
+## Entry 21 — 2026-12-08 — chore: give the template its own identity
+
+*Kind: product. Status: accepted.*
+
+## Context
+
+This repository was created on 2026-12-08 as one fresh commit from architecture-catalog at its split commit (4c11772), which merged the design for a public catalog template. architecture-catalog is about to hold confidential content and can then never be published, while almost all of it was generic toolkit.
+
+## Decision
+
+- This repository is the public template and the home of all toolkit work from now on; architecture-catalog keeps a frozen toolkit and changes content only.
+- History comes across as files, not commits: the narrative entries, ADRs and feature documents stay as written, and still name architecture-catalog where they did.
+- Features 1 and 54 are closed history here. Their issues stay in architecture-catalog, their frontmatter is unchanged, and a later scope change starts a new feature in this repository.
+
+## Consequences
+
+- Issue and pull request numbers in the inherited documents refer to architecture-catalog.
+- The toolkit's open issues are transferred here.
+- The repository stays private until the synthetic seed replaces the sample catalog and a clean-before-public check is signed off.
+
+---
+
+AI-Fingerprint: sha256:41e5f496424c
