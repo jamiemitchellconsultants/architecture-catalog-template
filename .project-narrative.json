@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "title": "architecture-catalog — Project Narrative",
+  "title": "architecture-catalog-template — Project Narrative",
   "fragments": "narrative/entries",
   "preamble": "narrative/preamble.md",
   "output": "Narrative.md",

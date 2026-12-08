@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/jamiemitchellconsultants/architecture-catalog/blob/main/schemas/semantic-index.v1.schema.json",
+  "$id": "https://github.com/jamiemitchellconsultants/architecture-catalog-template/blob/main/schemas/semantic-index.v1.schema.json",
   "title": "Architecture catalog semantic index, format version 1",
   "description": "Every approved entry and guidance domain of the architecture catalog at one catalog revision. Described in semantic-index-format.md, published beside this schema.",
   "type": "object",

@@ -1,4 +1,4 @@
-# architecture-catalog — Application Ontology
+# architecture-catalog-template — Application Ontology
 
 <!-- GENERATED FROM ontology.ttl. Edit that file, not this one. -->
 
