@@ -1,7 +1,8 @@
 // Helpers for the template's own tests. Not a test file: the test glob only runs *.test.mjs.
 
-import { cpSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { execFileSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tempDir } from "./catalog/test-support.mjs";
 import { TEMPLATE_MARKER } from "./template-state.mjs";
@@ -39,4 +40,30 @@ export function treeSnapshot(root) {
   };
   walk(root);
   return files;
+}
+
+/**
+ * Copies every tracked file of this repository into a new scratch folder, initialises Git there
+ * with the given origin, and links node_modules, so init-catalog and the copy's own tests can run.
+ * @param {string} [origin]  The origin remote URL; defaults to https://github.com/acme/catalog.git.
+ * @returns {string} The scratch root.
+ */
+export function scratchCopy(origin = "https://github.com/acme/catalog.git") {
+  const root = tempDir("template-copy-");
+  const tracked = execFileSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" }).split("\n").filter(Boolean);
+  for (const path of tracked) {
+    if (!existsSync(join(ROOT, path))) continue;
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    cpSync(join(ROOT, path), join(root, path));
+  }
+  symlinkSync(join(ROOT, "node_modules"), join(root, "node_modules"), "dir");
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
+  git("init", "-q", "-b", "main");
+  git("config", "user.email", "template-test@example.com");
+  git("config", "user.name", "Template Test");
+  git("config", "commit.gpgsign", "false");
+  git("remote", "add", "origin", origin);
+  git("add", "-A");
+  git("commit", "-q", "-m", "copy");
+  return root;
 }
