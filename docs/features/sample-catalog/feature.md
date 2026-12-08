@@ -57,7 +57,9 @@ of manual typing, and a missed step leaves the template's content or owners in t
   domains and technologies (keeping any entries the team added while trying it out), the planning
   history and the template-only tests; resets the narrative and code owners.
 - README sections on starting a catalog from the template and on seeing it with sample data.
-- Acceptance tests that quoted the inherited contact route read it from `catalog/catalog.yml`.
+- The toolkit's tests and local acceptance read the `SampleCatalog` fixture, not the live
+  `catalog/`, so they pass in any copy whatever its content, including the tests that quoted the
+  inherited contact route.
 
 ### Out of scope
 
