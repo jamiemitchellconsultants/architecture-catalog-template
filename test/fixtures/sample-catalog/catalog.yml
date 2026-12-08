@@ -1,0 +1,8 @@
+# The catalog's own settings. This is the SampleCatalog: its name, its contact route and every
+# authority in it are invented for the architecture-catalog-template.
+name: Sample catalog (invented)
+contactRoute: Sample catalog stewards (invented) - raise an issue in this repository
+# Optional, for the catalog-import skill (B58): import.unreadableMarkers lists the regular
+# expressions, matched without regard to case, that mark a line of content an export could not
+# convert. import-fetch lists each file with such a line, so no draft makes a claim that depends on
+# it. Without the setting, import-fetch uses "not converted", "unsupported macro" and "attachment:".

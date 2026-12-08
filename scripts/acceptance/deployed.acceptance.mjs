@@ -14,6 +14,8 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { defaultRunner } from "../catalog/github.mjs";
 import { tempDir } from "../catalog/test-support.mjs";
+import { readQueries } from "../catalog/quality.mjs";
+import { sampleFiles, sampleIds } from "../template-state.mjs";
 import { catalog, DEPLOYED_REPOSITORY, NEEDS_DEPLOYED, q3Misses, REPO_ROOT, resultTitles } from "./support.mjs";
 
 const skip = NEEDS_DEPLOYED;
@@ -204,4 +206,86 @@ test("Q7: the deployed search's output is plain text and states strength in word
   const { out } = await searchDeployed(["--limit", "20", "stop one slow downstream service from taking my whole app down"]);
   assert.doesNotMatch(out, /\u001b\[/);
   for (const line of out.match(/^\d+\. (?!Domain:).+$/gm) ?? []) assert.match(line, /, strength: (Required|Preferred|Permitted|Discouraged|Prohibited)$/);
+});
+
+// Feature #13, the sample catalog (docs/features/sample-catalog/feature.md, User section): the
+// template's latest release publishes the SampleCatalog. This file is template-only, so these
+// checks never run against a copy.
+
+/** @returns {{snapshot: any, index: any}} The latest release's snapshot and index. */
+function latestSnapshotAndIndex() {
+  const dir = downloadLatest(["catalog-snapshot.json", "semantic-index.json"]);
+  return { snapshot: JSON.parse(readFileSync(join(dir, "catalog-snapshot.json"), "utf8")), index: JSON.parse(readFileSync(join(dir, "semantic-index.json"), "utf8")) };
+}
+
+const SAMPLE_QUERIES = readQueries(sampleFiles()["catalog/reference-queries.yml"]);
+
+test("#13 B1: the latest release's index and snapshot hold every SampleCatalog entry, at every strength, patterns and technologies", { skip }, () => {
+  const { snapshot, index } = latestSnapshotAndIndex();
+  const ids = sampleIds();
+  const keys = new Set(index.records.map((record) => record.key));
+  for (const id of ids.entries) assert.ok(keys.has(`entry:${id}`), `the index holds entry:${id}`);
+  for (const id of ids.domains) assert.ok(keys.has(`domain:${id}`), `the index holds domain:${id}`);
+  assert.deepEqual(snapshot.entries.map((entry) => entry.id).filter((id) => ids.entries.has(id)).sort(), [...ids.entries].sort());
+  assert.deepEqual([...new Set(snapshot.entries.map((entry) => entry.strength))].sort(), ["discouraged", "permitted", "preferred", "prohibited", "required"]);
+  assert.deepEqual([...new Set(snapshot.entries.map((entry) => entry.kind))].sort(), ["pattern", "technology"]);
+});
+
+test("#13 B2 (and #2): the reviewed query finds the Required entry in the first five, shown as Required; narrowed to Required only Required entries come back; the Prohibited entry names it as its alternative", { skip }, async () => {
+  const query = SAMPLE_QUERIES.find(({ expect }) => expect === "entry:house-identity-provider");
+  assert.ok(query, "a reference query expects the Required entry");
+  const found = await searchDeployed([query.query]);
+  assert.equal(found.code, 0, found.err);
+  assert.ok(resultTitles(found.out).slice(0, 5).includes("House identity provider"), found.out);
+  assert.match(found.out, /House identity provider — TechnologyChoice, strength: Required/);
+  const narrowed = await searchDeployed([query.query, "--strength", "Required"]);
+  const strengths = [...narrowed.out.matchAll(/, strength: (\w+)$/gm)].map((m) => m[1]);
+  assert.ok(strengths.length > 0, narrowed.out);
+  assert.deepEqual([...new Set(strengths)], ["Required"]);
+  const prohibited = await searchDeployed(["can my application keep its own usernames and passwords"]);
+  assert.match(prohibited.out, /Recorded alternatives: .*house-identity-provider \(Required\)/, prohibited.out);
+});
+
+test("#13 B3: who to ask names an invented authority or contact route, from at least three domains", { skip }, async () => {
+  const { snapshot } = latestSnapshotAndIndex();
+  const domains = new Set(snapshot.entries.map((entry) => entry.domain?.name).filter(Boolean));
+  assert.ok(domains.size >= 3, [...domains].join(", "));
+  const { out } = await searchDeployed(["stop one slow downstream service from taking my whole app down"]);
+  assert.match(out, /^ {3}(Who to ask|Authority): .*\(invented\)/m, out);
+});
+
+test("#13 B4: filtered by stack or hosting, deployed search returns only entries carrying that tag", { skip }, async () => {
+  const { snapshot } = latestSnapshotAndIndex();
+  assert.deepEqual(Object.keys(snapshot.vocabulary).sort(), ["hosting", "stack", "workload-type"]);
+  for (const dimension of ["stack", "hosting"]) {
+    const tagged = snapshot.entries.find((entry) => entry.applicability.some((tag) => tag.startsWith(`${dimension}:`)));
+    assert.ok(tagged, `an entry carries a ${dimension} tag`);
+    const tag = tagged.applicability.find((t) => t.startsWith(`${dimension}:`));
+    const { out } = await searchDeployed([tagged.title, "--tag", tag]);
+    const ids = [...out.matchAll(/^ {3}id: ([a-z0-9-]+)$/gm)].map((m) => m[1]);
+    assert.ok(ids.includes(tagged.id), out);
+    for (const id of ids) assert.ok(snapshot.entries.find((entry) => entry.id === id).applicability.includes(tag), `${id} carries ${tag}`);
+  }
+});
+
+test("#13 B5: the latest release's quality report measures every SampleCatalog reference query, and each names a record of the index", { skip }, () => {
+  const { index } = latestSnapshotAndIndex();
+  const keys = new Set(index.records.map((record) => record.key));
+  for (const { expect } of SAMPLE_QUERIES) assert.ok(keys.has(expect), expect);
+  const report = readFileSync(join(downloadLatest(["quality-report.md"]), "quality-report.md"), "utf8");
+  assert.match(report, new RegExp(`Reference queries: ${SAMPLE_QUERIES.length}\\. Found in the first 5 results: \\d+`), report);
+});
+
+test("#13 B30: the latest release's description says how many of its entries are sample content", { skip }, () => {
+  const { body } = api(`repos/${DEPLOYED_REPOSITORY}/releases/latest`);
+  const { snapshot } = latestSnapshotAndIndex();
+  const count = snapshot.entries.filter((entry) => sampleIds().entries.has(entry.id)).length;
+  assert.match(body, new RegExp(`Sample content: ${count} entries in this release are invented sample content from architecture-catalog-template`), body);
+});
+
+test("#13 B31: the published catalog's name and contact route say it is an invented sample", { skip }, () => {
+  const { snapshot } = latestSnapshotAndIndex();
+  assert.match(snapshot.name, /sample/i);
+  assert.match(snapshot.name, /invented/i);
+  assert.match(snapshot.contact, /invented/i);
 });

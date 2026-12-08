@@ -39,6 +39,10 @@ export async function run(argv, io) {
   const out = resolve(io.cwd, values.out);
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, renderQualityReport({ index, vectorSet, outcomes, found }));
+  if (outcomes.length === 0) {
+    io.stdout(`Search quality: no reference queries to measure. Wrote ${values.out}.\n`);
+    return EXIT.OK;
+  }
   const percent = Math.round((found / outcomes.length) * 100);
   io.stdout(`Search quality: ${found} of ${outcomes.length} reference queries found in the first ${TOP} (${percent}%). Wrote ${values.out}.\n`);
   return EXIT.OK;

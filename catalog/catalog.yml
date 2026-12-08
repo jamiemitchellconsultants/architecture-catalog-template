@@ -1,7 +1,7 @@
-# The catalog's own settings. contactRoute is the first port of call when a guidance domain has no
-# authority yet (B46). Who staffs it is catalog content (U38), changed by pull request.
-name: Architecture catalog
-contactRoute: Raise an issue in the architecture-catalog repository
+# The catalog's own settings. This is the SampleCatalog: its name, its contact route and every
+# authority in it are invented for the architecture-catalog-template.
+name: Sample catalog (invented)
+contactRoute: Sample catalog stewards (invented) - raise an issue in this repository
 # Optional, for the catalog-import skill (B58): import.unreadableMarkers lists the regular
 # expressions, matched without regard to case, that mark a line of content an export could not
 # convert. import-fetch lists each file with such a line, so no draft makes a claim that depends on

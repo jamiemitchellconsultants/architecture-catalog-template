@@ -8,6 +8,8 @@ import { readGeneratedBlock, serializeDocument } from "../markdown.mjs";
 import { captureIo, domainMarkdown, entryMarkdown, minimalCatalogFiles, POSITIVE_SECTIONS, tempDir, writeFiles } from "../test-support.mjs";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+/** The frozen acceptance baseline (ADR 0012): the catalog as the template inherited it. */
+const BASELINE = join(ROOT, "scripts/acceptance/fixtures/approved-catalog");
 const CIRCUIT_BREAKER = "catalog/patterns/circuit-breaker.md";
 const LEGACY_ESB = "catalog/technologies/legacy-esb.md";
 const DIRECTORY = "catalog/domains/README.md";
@@ -154,12 +156,15 @@ test("an entry whose block markers are broken stops the build, naming the file",
   assert.equal(existsSync(join(root, DIRECTORY)), false, "nothing is written");
 });
 
-test("B43, B46: the repository's own generated text is in step, and the seed entry points to the catalog's contact route", async () => {
+test("B43: the repository's own generated text is in step", async () => {
   const check = await catalog(ROOT, ["build", "--check"]);
   assert.equal(check.code, EXIT.OK, check.stdout);
+});
+
+test("B43, B46: in the frozen acceptance baseline, an entry whose domain has no authority points to the catalog's contact route", () => {
   assert.match(
-    readGeneratedBlock(read(ROOT, CIRCUIT_BREAKER), "who-to-ask"),
+    readGeneratedBlock(read(BASELINE, "patterns/circuit-breaker.md"), "who-to-ask"),
     /^- Integration: no authority is assigned yet\. Ask the catalog first: Raise an issue in the architecture-catalog repository$/m,
   );
-  assert.match(read(ROOT, DIRECTORY), /^\| \[Identity and access\]\(identity-and-access\.md\) \|/m);
+  assert.match(read(BASELINE, "domains/README.md"), /^\| \[Identity and access\]\(identity-and-access\.md\) \|/m);
 });

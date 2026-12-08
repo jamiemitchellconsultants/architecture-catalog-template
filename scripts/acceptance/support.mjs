@@ -2,7 +2,8 @@
 // only runs *.test.mjs files.
 //
 // The local layer runs each walkthrough's scenario against a temporary clone whose origin/main holds
-// the catalog exactly as this repository holds it, so "the approved catalog" means the real one.
+// the frozen acceptance baseline, scripts/acceptance/fixtures/approved-catalog/: the catalog as the
+// template inherited it (ADR 0012), so the suite passes in any copy whatever its own catalog/ holds.
 // Tests that need the real search model run only when CATALOG_MODEL_DIR names a folder that
 // model-fetch has filled. The deployed layer runs only when CATALOG_ACCEPTANCE_DEPLOYED is 1.
 
@@ -12,9 +13,13 @@ import { fileURLToPath } from "node:url";
 import { main } from "../catalog/cli.mjs";
 import { defaultContractProcess } from "../catalog/contract-check.mjs";
 import { captureIo, gitRepoWithOrigin, writeFiles } from "../catalog/test-support.mjs";
+import { originRepository, TEMPLATE_REPOSITORY } from "../template-state.mjs";
 
 /** The root of this repository. */
 export const REPO_ROOT = fileURLToPath(new URL("../../", import.meta.url));
+
+/** The frozen acceptance baseline: the catalog as the template inherited it (ADR 0012, B33). */
+export const APPROVED_CATALOG_DIR = join(REPO_ROOT, "scripts/acceptance/fixtures/approved-catalog");
 
 /** The folder model-fetch filled with the real search model, or undefined. */
 export const MODEL_DIR = process.env.CATALOG_MODEL_DIR;
@@ -26,8 +31,8 @@ export const NEEDS_MODEL = MODEL_DIR ? false : "set CATALOG_MODEL_DIR to a folde
 export const NEEDS_DEPLOYED =
   process.env.CATALOG_ACCEPTANCE_DEPLOYED === "1" ? false : "set CATALOG_ACCEPTANCE_DEPLOYED=1, signed in with gh, to run against the deployed catalog";
 
-/** The deployed catalog's repository. */
-export const DEPLOYED_REPOSITORY = process.env.CATALOG_ACCEPTANCE_REPOSITORY ?? "jamiemitchellconsultants/architecture-catalog-template";
+/** The deployed catalog's repository: CATALOG_ACCEPTANCE_REPOSITORY, else this checkout's origin, else the template (B27). */
+export const DEPLOYED_REPOSITORY = process.env.CATALOG_ACCEPTANCE_REPOSITORY ?? originRepository(REPO_ROOT) ?? TEMPLATE_REPOSITORY;
 
 /** @returns {import("../catalog/types.mjs").ContractProcess} The real git ls-remote and npx, which need GitHub. */
 export const realContract = () => defaultContractProcess();
@@ -56,11 +61,11 @@ function readTree(root, prefix) {
 }
 
 /**
- * @returns {Record<string, string>} The approved catalog: every file under this repository's
- *   catalog/ folder, with the fake embedder's search settings added to catalog/search.yml.
+ * @returns {Record<string, string>} The approved catalog: every file in the frozen acceptance
+ *   baseline, as catalog/<path>, with the fake embedder's search settings added to catalog/search.yml.
  */
 export function approvedCatalogFiles() {
-  const files = readTree(join(REPO_ROOT, "catalog"), "catalog");
+  const files = readTree(APPROVED_CATALOG_DIR, "catalog");
   files["catalog/search.yml"] = `${files["catalog/search.yml"].trimEnd()}\n${FAKE_SETTINGS}`;
   return files;
 }

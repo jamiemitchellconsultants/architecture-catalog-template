@@ -1,9 +1,20 @@
 # The ApplicabilityVocabulary: every dimension and value an entry's applicability tags may use (B4).
-# The compliance team and maintainers extend it by pull request. These seed values are illustrative
-# (U6).
+# The compliance team and maintainers extend it by pull request. These sample values are invented.
 dimensions:
   workload-type:
     description: The kind of workload the guidance applies to.
     values:
       - online
       - batch
+  stack:
+    description: The language runtime an application is built on.
+    values:
+      - jvm
+      - dotnet
+      - node
+      - python
+  hosting:
+    description: Where an application runs.
+    values:
+      - public-cloud
+      - on-premises

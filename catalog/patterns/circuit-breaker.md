@@ -5,6 +5,9 @@ title: Circuit breaker
 strength: Preferred
 domains:
   - integration
+applicability:
+  - dimension: workload-type
+    value: online
 sources:
   - title: Circuit Breaker pattern, Azure Architecture Center
     url: https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker
@@ -16,7 +19,7 @@ sources:
 
 **Who to ask**
 
-- Integration: no authority is assigned yet. Ask the catalog first: Raise an issue in the architecture-catalog repository
+- Integration: Sample integration guild (invented), through sample-integration channel (invented)
 
 <!-- catalog:generated:who-to-ask:end -->
 

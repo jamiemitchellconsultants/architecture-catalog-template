@@ -8,7 +8,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { tempDir } from "../catalog/test-support.mjs";
 import { changeGroupRepository, copySamples, makeGroupRepository, sampleEntries } from "./fixtures.mjs";
-import { plan } from "./run.mjs";
+import { deployedSummary, NO_DEPLOYED_TESTS, plan } from "./run.mjs";
 import { acceptanceClone, catalog, CHECK, q3Misses } from "./support.mjs";
 
 test("the sample entries are the seven that 05-acceptance.md's Appendix A lists", () => {
@@ -60,8 +60,9 @@ test("the runner runs the local layer without the deployed checks, and the deplo
   assert.equal(local.env.CATALOG_ACCEPTANCE_DEPLOYED, undefined);
   assert.match(local.env.CATALOG_MODEL_DIR, /model$/);
   const deployed = plan(["deployed"], {});
-  assert.deepEqual(deployed.files.map((file) => file.split(/[\\/]/).pop()), ["contract-snapshot.deployed.acceptance.mjs", "deployed.acceptance.mjs"]);
+  for (const file of deployed.files) assert.match(file, /(^|[\\/])(deployed|[a-z0-9-]+\.deployed)\.acceptance\.mjs$/);
   assert.equal(deployed.env.CATALOG_ACCEPTANCE_DEPLOYED, "1");
+  assert.ok(deployed.env.CATALOG_ACCEPTANCE_REPOSITORY, "B27: the deployed run always names a repository");
   assert.throws(() => plan(["staging"], {}), /must be local or deployed/);
 });
 
@@ -72,4 +73,9 @@ test("Q3's check passes a report whose target is not yet in force, and enforces 
   assert.deepEqual(q3Misses(report(6, 6, "- The target is in force: the catalog holds 31 entries, at least 30.")), ["the target is in force and the set has 6 queries, not at least 30"]);
   assert.deepEqual(q3Misses(report(30, 23, "- The target is in force: the catalog holds 31 entries, at least 30.")), ["the target is in force and 23 of 30 were found in the first five"]);
   assert.deepEqual(q3Misses(report(6, 6, "- The 80% target is met.")), ["the report does not say whether the target is in force"]);
+});
+
+test("B17: the deployed run with no deployed files says so and succeeds", () => {
+  assert.equal(deployedSummary([]), NO_DEPLOYED_TESTS);
+  assert.equal(deployedSummary(["x.deployed.acceptance.mjs"]), null);
 });

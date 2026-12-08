@@ -6,14 +6,12 @@ Every guidance domain in the catalog, with the authority that answers for it and
 
 | Domain | Description | Authority | Contact route |
 | --- | --- | --- | --- |
-| [Identity and access](identity-and-access.md) | How people and services sign in and what they may do, including identity providers, single sign-on, tokens and authorisation. | No authority assigned yet | The catalog's contact route, below |
-| [Integration](integration.md) | How applications exchange data and events with each other and with partners, including APIs, messaging and resilience between services. | No authority assigned yet | The catalog's contact route, below |
+| [Data and storage](data-and-storage.md) | How applications store, keep and recover data, including databases, retention and backups. | Sample data office (invented) | sample-data-office channel (invented) |
+| [Identity and access](identity-and-access.md) | How people and services sign in and what they may do, including identity providers, single sign-on, tokens and authorisation. | Sample identity team (invented) | sample-identity channel (invented) |
+| [Integration](integration.md) | How applications exchange data and events with each other and with partners, including APIs, messaging and resilience between services. | Sample integration guild (invented) | sample-integration channel (invented) |
 
 ## Domains with no authority yet
 
-2 of 2 domains have no authority yet. Each is listed with how many entries belong to it.
+Every domain has an authority.
 
-- [Integration](integration.md): 1 entry
-- [Identity and access](identity-and-access.md): 0 entries
-
-Where a domain has no authority assigned yet, ask the catalog first: Raise an issue in the architecture-catalog repository.
+Where a domain has no authority assigned yet, ask the catalog first: Sample catalog stewards (invented) - raise an issue in this repository.

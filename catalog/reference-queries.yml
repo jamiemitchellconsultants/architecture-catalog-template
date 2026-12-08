@@ -6,13 +6,25 @@
 queries:
   - query: stop one slow downstream service from taking my whole app down
     expect: entry:circuit-breaker
-  - query: keep my app working when a partner's API keeps timing out
-    expect: entry:circuit-breaker
   - query: fail fast instead of waiting on a broken dependency
     expect: entry:circuit-breaker
+  - query: how must people sign in to a new online application
+    expect: entry:house-identity-provider
+  - query: what do we have to use for single sign-on in a web app
+    expect: entry:house-identity-provider
+  - query: can my application keep its own usernames and passwords
+    expect: entry:local-user-accounts
+  - query: publish an event reliably in the same transaction that saves a record
+    expect: entry:transactional-outbox
+  - query: is it fine for two applications to read and write each other's tables
+    expect: entry:shared-database-integration
+  - query: which relational database should a new cloud service use
+    expect: entry:managed-postgresql
   - query: who decides whether we can use a new identity provider
-    expect: domain:identity-and-access
-  - query: who can approve a new single sign-on provider
     expect: domain:identity-and-access
   - query: who owns decisions about APIs and messaging between applications
     expect: domain:integration
+  - query: who decides how long we keep backups of application data
+    expect: domain:data-and-storage
+  - query: who approves a new kind of database or storage service
+    expect: domain:data-and-storage

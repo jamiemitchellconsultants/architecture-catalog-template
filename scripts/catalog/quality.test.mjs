@@ -2,15 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { EXIT, main } from "./cli.mjs";
 import { fakeEmbedder } from "./embedders/fake.mjs";
-import { loadCatalog } from "./model.mjs";
 import { entryCount, measureQuality, readQueries, renderQualityReport, TARGET_FROM_ENTRIES } from "./quality.mjs";
-import { workingTreeSource } from "./sources.mjs";
-import { captureIo, fakeIndex, tempDir, TEST_REVISION } from "./test-support.mjs";
+import { captureIo, catalogFrom, fakeIndex, tempDir, TEST_REVISION } from "./test-support.mjs";
+import { sampleFiles } from "../template-state.mjs";
 
-const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const QUERIES = [
   { query: "stop calls to a failing dependency", expect: "entry:circuit-breaker" },
   { query: "who decides on identity providers", expect: "domain:identity-and-access" },
@@ -21,7 +18,8 @@ const QUERIES_YAML = `queries:\n${QUERIES.map((q) => `  - query: ${q.query}\n   
 
 test("the reference query set is read, and a malformed one is refused", () => {
   assert.deepEqual(readQueries(QUERIES_YAML), QUERIES);
-  assert.throws(() => readQueries("queries: []\n"), /has no queries/);
+  assert.deepEqual(readQueries("queries: []\n"), []);
+  assert.throws(() => readQueries("other: 1\n"), /has no queries list/);
   assert.throws(() => readQueries("queries:\n  - expect: entry:x\n"), /reference query 1 has no query text/);
   assert.throws(() => readQueries("queries:\n  - query: q\n    expect: circuit-breaker\n"), /must expect entry:<id> or domain:<id>, not "circuit-breaker"/);
 });
@@ -81,9 +79,10 @@ test("the quality subcommand writes the report and succeeds whatever the score",
   assert.equal(await main(["quality", "--index", "index.json", "--queries", "none.yml"], missing.io), EXIT.ERROR);
 });
 
-test("Q3: the repository's reference queries each expect a record the catalog holds, without naming its title or id", () => {
-  const queries = readQueries(readFileSync(`${ROOT}catalog/reference-queries.yml`, "utf8"));
-  const catalog = loadCatalog(workingTreeSource(ROOT));
+test("Q3: the SampleCatalog's reference queries each expect a record it holds, without naming its title or id", () => {
+  const files = sampleFiles();
+  const queries = readQueries(files["catalog/reference-queries.yml"]);
+  const catalog = catalogFrom(files);
   const names = new Map([
     ...catalog.entries.map((entry) => [`entry:${entry.id}`, [entry.id, entry.doc.frontmatter.title]]),
     ...catalog.domains.map((domain) => [`domain:${domain.id}`, [domain.id, domain.doc.frontmatter.name]]),
@@ -94,4 +93,11 @@ test("Q3: the repository's reference queries each expect a record the catalog ho
     assert.ok(names.has(expect), `${expect} is in the catalog`);
     for (const name of names.get(expect)) assert.ok(!query.toLowerCase().includes(String(name).toLowerCase()), `"${query}" names ${name}`);
   }
+});
+
+test("U7: a catalog with no reference queries gets a report that says so, with no percentage", async () => {
+  const index = await fakeIndex();
+  const report = renderQualityReport({ index, vectorSet: index.vectorSets[0], outcomes: [], found: 0 });
+  assert.match(report, /^Reference queries: 0\. There are no reference queries to measure; add some to catalog\/reference-queries\.yml\.$/m);
+  assert.doesNotMatch(report, /NaN/);
 });

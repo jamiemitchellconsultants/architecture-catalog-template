@@ -45,12 +45,12 @@ export function entryCount(index) {
 /**
  * Reads the reference query set.
  * @param {string} text  The text of catalog/reference-queries.yml.
- * @returns {ReferenceQuery[]}
- * @throws {Error} When the file has no queries, or a query has no text or a malformed expect.
+ * @returns {ReferenceQuery[]} The queries; empty for `queries: []` (U7).
+ * @throws {Error} When the file has no queries list, or a query has no text or a malformed expect.
  */
 export function readQueries(text) {
   const queries = parse(text)?.queries;
-  if (!Array.isArray(queries) || queries.length === 0) throw new Error("the reference query set has no queries");
+  if (!Array.isArray(queries)) throw new Error("the reference query set has no queries list");
   return queries.map((item, at) => {
     if (typeof item?.query !== "string" || item.query.trim() === "") throw new Error(`reference query ${at + 1} has no query text`);
     if (!/^(entry|domain):[a-z][a-z0-9-]*$/.test(String(item.expect))) {
@@ -85,12 +85,24 @@ export async function measureQuality({ index, embedder, queries }) {
  */
 export function renderQualityReport({ index, vectorSet, outcomes, found }) {
   const total = outcomes.length;
-  const percent = Math.round((found / total) * 100);
-  const cell = (text) => String(text).replaceAll("|", "\\|");
   const entries = entryCount(index);
   const inForce = entries >= TARGET_FROM_ENTRIES
     ? `- The target is in force: the catalog holds ${entries} entries, at least ${TARGET_FROM_ENTRIES}.`
     : `- The target is not yet in force: it applies once the catalog holds at least ${TARGET_FROM_ENTRIES} entries, and it holds ${entries}.`;
+  if (total === 0) {
+    return [
+      "# Search quality report",
+      "",
+      `Catalog revision ${index.catalogRevision}, vector set ${vectorSet.id}, relevance threshold ${vectorSet.thresholds.relevance}.`,
+      "",
+      "Reference queries: 0. There are no reference queries to measure; add some to catalog/reference-queries.yml.",
+      "",
+      inForce,
+      "",
+    ].join("\n");
+  }
+  const percent = Math.round((found / total) * 100);
+  const cell = (text) => String(text).replaceAll("|", "\\|");
   const rank = (outcome) => (outcome.rank !== null ? String(outcome.rank) : outcome.inIndex ? `not in top ${TOP}` : "not in the index");
   return [
     "# Search quality report",

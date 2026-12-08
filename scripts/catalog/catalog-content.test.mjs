@@ -1,25 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseDocument } from "./markdown.mjs";
 import { loadCatalog } from "./model.mjs";
 import { workingTreeSource } from "./sources.mjs";
 import { catalogFrom, entryMarkdown, minimalCatalogFiles } from "./test-support.mjs";
 import { validateCatalog } from "./validate.mjs";
+import { sampleFiles } from "../template-state.mjs";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
 test("the repository's own catalog validates", () => {
   const result = validateCatalog({ head: loadCatalog(workingTreeSource(ROOT)) });
   assert.deepEqual(result.errors, []);
-});
-
-test("the repository's catalog has the circuit breaker pattern and both seed domains", () => {
-  const catalog = loadCatalog(workingTreeSource(ROOT));
-  assert.ok(catalog.entries.some((e) => e.id === "circuit-breaker" && e.kind === "ArchitecturePattern"));
-  assert.deepEqual(catalog.domains.map((d) => d.id).sort(), ["identity-and-access", "integration"]);
-  assert.ok(catalog.settings.contactRoute.length > 0);
 });
 
 test("B1: an entry's metadata is at the top of its file and its guidance follows in the same file", () => {
@@ -53,17 +46,19 @@ test("B1: an entry's metadata is at the top of its file and its guidance follows
   assert.deepEqual(doc.sections.map((s) => s.heading).filter((h) => h.startsWith("When")), ["When to use", "When not to use"]);
 });
 
-test("Q7: seed entries are plain Markdown with no HTML beyond the generated-block markers", () => {
-  const text = readFileSync(`${ROOT}catalog/patterns/circuit-breaker.md`, "utf8");
-  const tags = text.match(/<[^>]+>/g) ?? [];
-  assert.deepEqual(
-    tags.filter((tag) => !tag.startsWith("<!-- catalog:generated:")),
-    [],
-  );
+test("Q7: SampleCatalog entries are plain Markdown with no HTML beyond the generated-block markers", () => {
+  for (const [path, text] of Object.entries(sampleFiles()).filter(([path]) => path.endsWith(".md"))) {
+    const tags = text.match(/<[^>]+>/g) ?? [];
+    assert.deepEqual(
+      tags.filter((tag) => !tag.startsWith("<!-- catalog:generated:")),
+      [],
+      path,
+    );
+  }
 });
 
-test("B14: the two seed domains list the concerns their entries answer", () => {
-  const catalog = loadCatalog(workingTreeSource(ROOT));
+test("B14: the SampleCatalog's identity and integration domains list the concerns their entries answer", () => {
+  const catalog = catalogFrom(sampleFiles());
   const concerns = (id) => catalog.domains.find((d) => d.id === id).doc.frontmatter.concerns;
   assert.deepEqual(concerns("identity-and-access"), ["identity", "access"]);
   assert.deepEqual(concerns("integration"), ["integration"]);

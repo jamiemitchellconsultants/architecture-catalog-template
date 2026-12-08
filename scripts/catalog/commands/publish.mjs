@@ -3,6 +3,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { EXIT, parseOptions, UsageError } from "../cli.mjs";
+import { sampleIds } from "../../template-state.mjs";
 import { createOrRefreshRelease, discardRelease, KEEP_RELEASES, promoteRelease, pruneReleases, REQUIRED_ASSETS, revisionProblems } from "../publish.mjs";
 
 /** One line for the help text. */
@@ -73,7 +74,9 @@ export async function run(argv, io) {
       .sort()
       .map((name) => join(dir, name))
       .filter((path) => statSync(path).isFile());
-    const result = createOrRefreshRelease(io.github, { revision, files, contractCommit });
+    const sample = sampleIds().entries;
+    const sampleEntries = (required.snapshot.entries ?? []).filter((entry) => sample.has(entry.id)).length;
+    const result = createOrRefreshRelease(io.github, { revision, files, contractCommit, sampleEntries });
     io.stdout(`${result.tag}: uploaded ${result.uploaded.join(", ")}\n`);
     return EXIT.OK;
   }

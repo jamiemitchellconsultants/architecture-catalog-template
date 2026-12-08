@@ -14,7 +14,7 @@ import { CONTRACT_VERSION, MAX_BYTES, MAX_ENTRIES } from "../catalog/contract.mj
 import { domainMarkdown, entryMarkdown, fakeContract, fakeRunner, POSITIVE_SECTIONS } from "../catalog/test-support.mjs";
 import { FIXTURES_DIR, sampleFiles } from "./fixtures.mjs";
 import { consult, kitLinesNamingCatalog } from "./pencils-down.mjs";
-import { acceptanceClone, buildLocalIndex, catalog, CHECK, commitAll, DEPLOYED_REPOSITORY, entryRecord, realContract, REPO_ROOT, searchLocal, valuesNotInIndex } from "./support.mjs";
+import { acceptanceClone, APPROVED_CATALOG_DIR, buildLocalIndex, catalog, CHECK, commitAll, DEPLOYED_REPOSITORY, entryRecord, realContract, REPO_ROOT, searchLocal, valuesNotInIndex } from "./support.mjs";
 
 const SNAPSHOT = "dist/catalog-snapshot.json";
 const REQUIRED_FILE = "catalog/technologies/house-identity-provider.md";
@@ -282,7 +282,7 @@ test("B13: an entry's concerns are its domains' concerns in domain order, once e
 });
 
 test("B14: the two seeded domains list their concerns", () => {
-  const read = (name) => readFileSync(join(REPO_ROOT, "catalog/domains", name), "utf8");
+  const read = (name) => readFileSync(join(APPROVED_CATALOG_DIR, "domains", name), "utf8");
   assert.match(read("identity-and-access.md"), /concerns:\n {2}- identity\n {2}- access\n/);
   assert.match(read("integration.md"), /concerns:\n {2}- integration\n/);
 });
