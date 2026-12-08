@@ -3,10 +3,11 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { entryMarkdown, POSITIVE_SECTIONS, writeFiles } from "./catalog/test-support.mjs";
-import { ALREADY_INITIALISED, initCatalog, USAGE } from "./init-catalog.mjs";
+import { ALREADY_INITIALISED, EMPTY_NARRATIVE, initCatalog, rewriteCodeOwners, SAMPLE_RELEASE_NOTE, templateHistory, templateOnlyTests, USAGE } from "./init-catalog.mjs";
 import { TEMPLATE_MARKER } from "./template-state.mjs";
 import { scratchCopy, treeSnapshot } from "./template-test-support.mjs";
 
@@ -42,4 +43,78 @@ test("B24: refuses, naming the file and the sample id it depends on, when a team
     "catalog/patterns/team-pattern.md": entryMarkdown({ id: "team-pattern", kind: "ArchitecturePattern", title: "Team pattern", strength: "Permitted", domains: ["integration"] }, POSITIVE_SECTIONS),
   });
   await refuses(root, ARGS, (error) => /catalog\/patterns\/team-pattern\.md/.test(error.message) && /integration/.test(error.message));
+});
+
+const read = (root, path) => readFileSync(join(root, path), "utf8");
+
+test("B9: writes the name and contact route, removes the sample, empties the queries, keeps templates, vocabulary and search settings", async () => {
+  const root = scratchCopy();
+  const vocabulary = read(root, "catalog/applicability-vocabulary.yml");
+  const search = read(root, "catalog/search.yml");
+  await initCatalog(ARGS, { root });
+  assert.match(read(root, "catalog/catalog.yml"), /^name: Acme catalog$/m);
+  assert.match(read(root, "catalog/catalog.yml"), /^contactRoute: Raise an issue in acme\/catalog$/m);
+  assert.match(read(root, "catalog/catalog.yml"), /^# Optional, for the catalog-import skill/m, "comments are kept");
+  for (const folder of ["patterns", "technologies"]) assert.deepEqual(existsSync(join(root, "catalog", folder)) ? readdirSync(join(root, "catalog", folder)) : [], []);
+  assert.deepEqual(readdirSync(join(root, "catalog/domains")), ["README.md"]);
+  assert.match(read(root, "catalog/reference-queries.yml"), /^queries: \[\]$/m);
+  assert.equal(read(root, "catalog/applicability-vocabulary.yml"), vocabulary);
+  assert.equal(read(root, "catalog/search.yml"), search);
+  assert.ok(existsSync(join(root, "catalog/templates/pattern.md")));
+});
+
+test("B23: keeps a team's own entries and domains, removes edited sample entries, and lists both", async () => {
+  const root = scratchCopy();
+  writeFiles(root, {
+    "catalog/domains/payments.md": "---\nid: payments\nname: Payments\ndescription: How applications take and refund payments.\n---\n",
+    "catalog/patterns/team-pattern.md": entryMarkdown({ id: "team-pattern", kind: "ArchitecturePattern", title: "Team pattern", strength: "Permitted", domains: ["payments"] }, POSITIVE_SECTIONS),
+    "catalog/patterns/circuit-breaker.md": read(root, "catalog/patterns/circuit-breaker.md").replace("title: Circuit breaker", "title: Edited breaker"),
+  });
+  const { removed, kept } = await initCatalog(ARGS, { root });
+  assert.ok(removed.includes("catalog/patterns/circuit-breaker.md"));
+  assert.deepEqual(kept.sort(), ["catalog/domains/payments.md", "catalog/patterns/team-pattern.md"]);
+  assert.ok(existsSync(join(root, "catalog/patterns/team-pattern.md")));
+  assert.equal(existsSync(join(root, "catalog/patterns/circuit-breaker.md")), false);
+});
+
+test("B10: rewrites code owners and keeps comments and blank lines", () => {
+  const text = "# Default owner\n* @old-owner\n\n# Catalog content\n/catalog/ @old-owner @another\n";
+  assert.equal(rewriteCodeOwners(text, ["acme-architects", "acme/reviewers"]), "# Default owner\n* @acme-architects @acme/reviewers\n\n# Catalog content\n/catalog/ @acme-architects @acme/reviewers\n");
+});
+
+test("B10, B11: the copy's CODEOWNERS names the stewards and its narrative is empty", async () => {
+  const root = scratchCopy();
+  await initCatalog([...ARGS, "--steward", "@acme/reviewers"], { root });
+  const owners = read(root, ".github/CODEOWNERS").split("\n").filter((line) => line.trim() && !line.startsWith("#"));
+  for (const line of owners) assert.match(line, / @acme-architects @acme\/reviewers$/);
+  assert.equal(read(root, "Narrative.md"), EMPTY_NARRATIVE);
+  assert.deepEqual(readdirSync(join(root, "narrative/entries")), [".gitkeep"]);
+});
+
+test("B12: removes the planning history and the template-only tests, and keeps the SampleCatalog, feature documents and ADRs", async () => {
+  const root = scratchCopy();
+  await initCatalog(ARGS, { root });
+  for (const path of [...templateHistory, ...templateOnlyTests]) assert.equal(existsSync(join(root, path)), false, path);
+  for (const path of ["test/fixtures/sample-catalog/catalog.yml", "docs/features/sample-catalog/feature.md", "docs/adr/0012-sample-fixture-and-frozen-acceptance-baseline.md"]) assert.ok(existsSync(join(root, path)), path);
+});
+
+test("B32: the README, the AGENTS.md line and the narrative title name the new catalog", async () => {
+  const root = scratchCopy();
+  const schema = read(root, "schemas/semantic-index.v1.schema.json");
+  await initCatalog(ARGS, { root });
+  assert.match(read(root, "README.md"), /^# Acme catalog\n\nAcme catalog is an architecture catalog made from \[architecture-catalog-template\]/);
+  assert.doesNotMatch(read(root, "README.md"), /^# Architecture Catalog Template/m);
+  assert.match(read(root, "AGENTS.md"), /^Acme catalog: an architecture catalog made from architecture-catalog-template\.$/m);
+  assert.doesNotMatch(read(root, "AGENTS.md"), /^architecture-catalog-template: a GitHub template/m);
+  assert.equal(JSON.parse(read(root, ".project-narrative.json")).title, "Acme catalog — Project Narrative");
+  assert.equal(read(root, "schemas/semantic-index.v1.schema.json"), schema);
+});
+
+test("B26: the command prints what it removed and kept, and the sample-release note", () => {
+  const root = scratchCopy();
+  const result = spawnSync(process.execPath, ["scripts/init-catalog.mjs", ...ARGS], { cwd: root, encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /^Initialised Acme catalog for @acme-architects\./m);
+  assert.match(result.stdout, /^Removed 9 SampleCatalog file\(s\); kept 0 of your own\.$/m);
+  assert.ok(result.stdout.includes(SAMPLE_RELEASE_NOTE));
 });
