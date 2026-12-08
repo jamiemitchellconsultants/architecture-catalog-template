@@ -30,6 +30,7 @@ This document records what was asked, what was decided, why, and what followed.
 | [20](#entry-docs-design-and-plan-for-the-public-catalog-template) | 2026-12-08 | docs: design and plan for the public catalog template | product | - A public GitHub template repository is made once from this repository's `main`, with one fresh initial commit, and becomes the home of all future toolkit work: features, fixes, ADRs and releases. |
 | [21](#entry-chore-give-the-template-its-own-identity) | 2026-12-08 | chore: give the template its own identity | product | - This repository is the public template and the home of all toolkit work from now on; architecture-catalog keeps a frozen toolkit and changes content only. |
 | [22](#entry-docs-design-synthetic-sample-catalog-and-init-catalog-13) | 2026-12-08 | docs(design): synthetic sample catalog and init-catalog (#13) | product | - The `SampleCatalog` is a bundled fixture; `npm run seed` writes it into `catalog/`, and the toolkit's tests read it rather than the live catalog ([ADR 0010](docs/adr/0010-sample-catalog-as-a-bundled-fixture.md)). |
+| [23](#entry-docs-dev-plan-plans-for-the-sample-catalog-and-init-catalog-13) | 2026-12-08 | docs(dev-plan): plans for the sample catalog and init-catalog (#13) | product | - The local acceptance suite reads a frozen baseline of the inherited catalog, `scripts/acceptance/fixtures/approved-catalog/`. Unit tests read the `SampleCatalog`. No test reads the live `catalog/` except to check that it validates. |
 
 ---
 
@@ -719,3 +720,34 @@ The template must publish a working synthetic catalog and stay free of any real 
 ---
 
 AI-Fingerprint: sha256:28a4af0a4a32
+
+---
+
+<a id="entry-docs-dev-plan-plans-for-the-sample-catalog-and-init-catalog-13"></a>
+
+## Entry 23 — 2026-12-08 — docs(dev-plan): plans for the sample catalog and init-catalog (#13)
+
+*Kind: product. Status: accepted.*
+
+## Context
+
+Planning the test source switch found that about a dozen accepted acceptance tests of features 1 and 54 are pinned to the inherited catalog's exact content: a domain with no authority, entry counts, a one-dimension vocabulary and the catalog's name. The `SampleCatalog` differs from it on each of these by design.
+
+## Decision
+
+- The local acceptance suite reads a frozen baseline of the inherited catalog, `scripts/acceptance/fixtures/approved-catalog/`. Unit tests read the `SampleCatalog`. No test reads the live `catalog/` except to check that it validates. This is B33 and [ADR 0012](docs/adr/0012-sample-fixture-and-frozen-acceptance-baseline.md), Jamie's decision of 2026-12-08, recorded by pushback from the developer to the analyst.
+- The build runs in three increments: the template publishes the sample, then `init-catalog`, then the README.
+- The developer's calls:
+  - the guard test is written in the same task that seeds the template, because the guard file is the marker that lets `seed` run;
+  - a catalog with no reference queries publishes a report that says so;
+  - B13's local acceptance run in a copy is opt-in, with `CATALOG_COPY_ACCEPTANCE=1`, while its unit tests always run.
+
+## Consequences
+
+- The accepted acceptance tests change only in where they read the catalog.
+- Editing the `SampleCatalog` can't break an acceptance test.
+- The local walkthroughs prove the toolkit on the frozen baseline, not on the published sample.
+
+---
+
+AI-Fingerprint: sha256:2d65738277c8
