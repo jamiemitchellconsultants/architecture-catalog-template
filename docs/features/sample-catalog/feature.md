@@ -30,10 +30,10 @@ of manual typing, and a missed step leaves the template's content or owners in t
 ### Outcomes and measures
 
 1. **The template publishes a working synthetic catalog.** Measure: the latest release's index and
-   contract snapshot hold the seed's entries, including at least one at each of the five strengths
+   contract snapshot hold the `SampleCatalog`'s entries, including at least one at each of the five strengths
    and at least one Required entry that search returns.
 2. **The sample stays synthetic.** Measure: a test fails when `catalog/` differs from the bundled
-   seed or a kept file names a real organisation.
+   `SampleCatalog` or a kept file names a real organisation.
 3. **Starting a catalog takes one command.** Measure: after "Use this template", one
    `npm run init-catalog` with a name, contact route and stewards leaves a copy whose tests and
    acceptance pass, with no sample content, no template history and the stewards as code owners.
@@ -44,12 +44,12 @@ of manual typing, and a missed step leaves the template's content or owners in t
 
 ### Scope
 
-- A synthetic seed bundled as a test fixture, for an invented organisation, stating that it is
+- A synthetic `SampleCatalog` bundled as a test fixture, for an invented organisation, stating that it is
   invented: every strength, both pattern and technology entries, at least three guidance domains
   with invented authorities, and applicability by workload type, stack and hosting. It keeps
   circuit-breaker, identity-and-access and integration.
-- A seed command that writes the fixture into `catalog/`.
-- A template-only guard test: `catalog/` equals the seed, and no kept file names a real
+- A command, `npm run seed`, that seeds `catalog/` from the fixture.
+- A template-only guard test: `catalog/` equals the `SampleCatalog`, and no kept file names a real
   organisation.
 - A one-time `init-catalog` command for new copies, modelled on division-ontology's
   `init-division`: name, contact route and stewards as arguments; removes the sample entries,
@@ -62,7 +62,7 @@ of manual typing, and a missed step leaves the template's content or owners in t
 
 - Any change to the catalog contract, the semantic index format or the snapshot format.
 - Pushing later template changes into copies; copies are made once.
-- The demo's airline scenario content; the seed is its own invented organisation.
+- The demo's airline scenario content; the `SampleCatalog` is its own invented organisation.
 - Removing shipped feature documents or ADRs from copies; they stay as the toolkit's
   documentation.
 
@@ -77,7 +77,7 @@ of manual typing, and a missed step leaves the template's content or owners in t
   `scripts/estate/real-names.mjs`): a list of real names matched against kept files. The guard
   test follows the same approach with real organisations.
 - **The design** (`docs/superpowers/specs/2026-12-07-public-catalog-template-design.md`) and plan
-  Task 5 fix the seed's coverage and the commands' interfaces.
+  Task 5 fix the `SampleCatalog`'s coverage and the commands' interfaces.
 
 ### In the PO's own words
 
@@ -226,7 +226,7 @@ repository made from this template with "Use this template". Its history paths a
 | --- | --- | --- |
 | U1 | Which catalog do the toolkit's tests run against? | The `SampleCatalog` fixture, so every copy can prove its toolkit (Jamie, 2026-12-08). B21. |
 | U2 | What happens to the deployed acceptance tests in a copy? | They are template-only and `init-catalog` removes them (Jamie, 2026-12-08). B12, B17. |
-| U3 | A copy has edited, or added to, the seed's files. | Sample ids are removed even when edited; the team's own entries are kept (Jamie's journey, 2026-12-08). B23, B24. |
+| U3 | A copy has edited, or added to, the `SampleCatalog`'s files. | Sample ids are removed even when edited; the team's own entries are kept (Jamie's journey, 2026-12-08). B23, B24. |
 | U4 | What counts as already initialised? | `scripts/template.test.mjs` is gone. It is the first template-only file and nothing else removes it. Analyst's call. B15. |
 | U5 | What does the guard test treat as a kept file? | A tracked file outside the history paths and outside the names list itself. History records past decisions and may name the private repository. Analyst's call. B7. |
 | U6 | Can `seed` run in an initialised copy? | No: it refuses, so sample content never reaches a live catalog's releases (Jamie, 2026-12-08, by pushback amending outcome 4). Before initialisation it restores the sample beside the team's own entries. B29, B28. |
@@ -239,10 +239,10 @@ repository made from this template with "Use this template". Its history paths a
 
 ### Retired behaviours
 
-- **B20** (seed refuses when `catalog/` holds non-sample ids). Retired 2026-12-08: before
+- **B20** (`seed` refuses when `catalog/` holds non-sample ids). Retired 2026-12-08: before
   initialisation a team's trial entries sit beside the sample, and after it `seed` refuses
   outright. Replaced by B29 and B28.
-- **B19** (seed writes the sample into a checkout holding only sample ids or none). Retired
+- **B19** (`seed` writes the sample into a checkout holding only sample ids or none). Retired
   2026-12-08: its meaning changed to keep a team's trial entries. Replaced by B29.
 - **B14** (refuse when a copy holds non-sample entries). Retired 2026-12-08: a team trying the
   catalog out adds its own entries before clearing the sample, so `init-catalog` keeps them.
@@ -269,8 +269,8 @@ feature adds a fixture, three small modules, two commands and changes to five ex
 | **Template state** `scripts/template-state.mjs` | Shared facts: `TEMPLATE_REPOSITORY`, the history paths, `sampleIds()` (ids of every entry and domain in the fixture), `isInitialised(root)` (`scripts/template.test.mjs` is absent), `isTemplateRepository(root, env)` (`GITHUB_REPOSITORY` when set, else the `origin` remote), and `originRepository(root)`. | B6, B7, B15, B25, B27, B28, B29, B30 |
 | **Seed command** `scripts/seed.mjs`, `npm run seed` | `seedCatalog({ root }) -> { written, kept }`. Refuses in an initialised copy. Otherwise writes every fixture file over `catalog/`, leaves files whose ids are not sample ids, then runs the catalog build so generated text is in step. | B29, B28, Q1, Q2 |
 | **Initialiser** `scripts/init-catalog.mjs`, `npm run init-catalog` | `initCatalog(argv, { root }) -> { name, contactRoute, stewards, removed, kept }`; exports `templateHistory` and `templateOnlyTests`. Parses and checks arguments, plans every change in memory, validates the catalog as it would be, and only then writes: `catalog.yml`, an empty `reference-queries.yml`, removal of sample ids, `CODEOWNERS`, the empty narrative, removal of template-only paths, the copy's identity lines, then the catalog build. Prints the sample-release note. | B9–B13, B15, B16, B23, B24, B26, B32, Q1, Q2 |
-| **Guard test** `scripts/template.test.mjs` | Template-only. Outside the template repository each test skips with its reason. In it: `catalog/` holds exactly what seeding an empty catalog produces, compared both ways, so an edited file, a missing file and an added entry each fail it (the seed is run on a scratch tree whose `catalog/` holds only the non-sample defaults: `templates/`, `search.yml`, `domains/README.md`); no kept file names a listed organisation; the fixture README states it is invented. | B6, B7, B8, B25, Q3 |
-| **Test source switch** `scripts/acceptance/support.mjs`, `scripts/catalog/catalog-content.test.mjs` | `approvedCatalogFiles()` reads the fixture, not `catalog/`. The content test keeps only "the repository's own catalog validates"; its seed assertions move to `seed.test.mjs` against the fixture. Any other test found reading the live `catalog/` for content switches the same way. | B13, B21 |
+| **Guard test** `scripts/template.test.mjs` | Template-only. Outside the template repository each test skips with its reason. In it: `catalog/` holds exactly what seeding an empty catalog produces, compared both ways, so an edited file, a missing file and an added entry each fail it (`seed` runs on a scratch tree whose `catalog/` holds only the non-sample defaults: `templates/`, `search.yml`, `domains/README.md`); no kept file names a listed organisation; the fixture README states it is invented. | B6, B7, B8, B25, Q3 |
+| **Test source switch** `scripts/acceptance/support.mjs`, `scripts/catalog/catalog-content.test.mjs` | `approvedCatalogFiles()` reads the fixture, not `catalog/`. The content test keeps only "the repository's own catalog validates"; its `SampleCatalog` assertions move to `seed.test.mjs` against the fixture. Any other test found reading the live `catalog/` for content switches the same way. | B13, B21 |
 | **Deployed layer** `scripts/acceptance/run.mjs`, `support.mjs` | `DEPLOYED_REPOSITORY` defaults to `originRepository()`. With no deployed files, the deployed run says so and exits 0. | B17, B27 |
 | **Publication note** `scripts/catalog/publish.mjs`, the publish command | `releaseBody` takes the number of sample entries in the released catalog and adds one line when it is above zero. | B30 |
 | **Empty query set** `scripts/catalog/commands/quality.mjs` | With no reference queries, reports "no reference queries" instead of dividing by zero, and publication continues. | B9, U7 |
@@ -365,7 +365,7 @@ build; neither talks to GitHub.
 | B31 | Sample fixture `catalog.yml` |
 | Q1 | Seed command and Initialiser plan in memory before writing |
 | Q2 | No GitHub calls in either command; constant empty narrative |
-| Q3 | Guard test reads tracked files once and runs the seed on one scratch copy |
+| Q3 | Guard test reads tracked files once and runs `seed` on one scratch tree |
 | Q4 | Informal reminder for authors of the Sample fixture; not measured (U12) |
 
 ### Decisions
