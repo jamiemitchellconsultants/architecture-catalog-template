@@ -57,9 +57,8 @@ of manual typing, and a missed step leaves the template's content or owners in t
   domains and technologies (keeping any entries the team added while trying it out), the planning
   history and the template-only tests; resets the narrative and code owners.
 - README sections on starting a catalog from the template and on seeing it with sample data.
-- The toolkit's tests and local acceptance read the `SampleCatalog` fixture, not the live
-  `catalog/`, so they pass in any copy whatever its content, including the tests that quoted the
-  inherited contact route.
+- The toolkit's tests and local acceptance read fixtures, not the live `catalog/`, so they pass in
+  any copy whatever its content, including the tests that quoted the inherited contact route.
 
 ### Out of scope
 
@@ -208,9 +207,11 @@ repository made from this template with "Use this template". Its history paths a
 - **B28 (P1).** Given an initialised copy (`scripts/template.test.mjs` is gone), when the owner runs
   `npm run seed`, then it refuses, saying sample content would reach the catalog's next release,
   points at the template's releases or a fresh copy, and changes no file.
-- **B21 (P1).** Given any copy, when `npm test` or `npm run acceptance` runs, then the toolkit's tests
-  read the `SampleCatalog` fixture, not the copy's own `catalog/`; the only test of the live
-  `catalog/` is that it validates.
+- **B33 (P1).** Given any copy, when `npm test` or `npm run acceptance` runs, then no test reads
+  the copy's own `catalog/` for its content: unit tests read the `SampleCatalog` fixture, and the
+  local acceptance suite reads a frozen baseline, `scripts/acceptance/fixtures/approved-catalog/`,
+  holding the catalog as the template inherited it. The only test of the live `catalog/` is that it
+  validates.
 - **B22 (P2).** Given the template's README, when a reader looks for the sample, then "See it with
   sample data" points at the template's own releases and at `npm run seed` in a scratch checkout.
 
@@ -230,7 +231,7 @@ repository made from this template with "Use this template". Its history paths a
 
 | # | Question | Decision |
 | --- | --- | --- |
-| U1 | Which catalog do the toolkit's tests run against? | The `SampleCatalog` fixture, so every copy can prove its toolkit (Jamie, 2026-12-08). B21. |
+| U1 | Which catalog do the toolkit's tests run against? | Not the live `catalog/`, so every copy can prove its toolkit (Jamie, 2026-12-08). Unit tests read the `SampleCatalog`; the acceptance suite reads a frozen baseline of the inherited catalog (Jamie, 2026-12-08, by pushback from the developer). B33. |
 | U2 | What happens to the deployed acceptance tests in a copy? | They are template-only and `init-catalog` removes them (Jamie, 2026-12-08). B12, B17. |
 | U3 | A copy has edited, or added to, the `SampleCatalog`'s files. | Sample ids are removed even when edited; the team's own entries are kept (Jamie's journey, 2026-12-08). B23, B24. |
 | U4 | What counts as already initialised? | `scripts/template.test.mjs` is gone. It is the first template-only file and nothing else removes it. Analyst's call. B15. |
@@ -245,6 +246,11 @@ repository made from this template with "Use this template". Its history paths a
 | U9 | Who checks that a name list is complete? | Deferred, out of scope: the list starts from common real organisations and the clean-before-public check is the backstop. |
 
 ### Retired behaviours
+
+- **B21** (every toolkit test and local acceptance read the `SampleCatalog`). Retired 2026-12-08:
+  the accepted acceptance tests of features 1 and 54 are pinned to the inherited catalog's content,
+  so the suite reads a frozen baseline of it instead (Jamie, by pushback from the developer).
+  Replaced by B33.
 
 - **B20** (`seed` refuses when `catalog/` holds non-sample ids). Retired 2026-12-08: before
   initialisation a team's trial entries sit beside the sample, and after it `seed` refuses
@@ -277,7 +283,7 @@ feature adds a fixture, three small modules, two commands and changes to five ex
 | **Seed command** `scripts/seed.mjs`, `npm run seed` | `seedCatalog({ root }) -> { written, kept }`. Refuses in an initialised copy. Otherwise writes every fixture file over `catalog/`, leaves files whose ids are not sample ids, then runs the catalog build so generated text is in step. | B29, B28, Q1, Q2 |
 | **Initialiser** `scripts/init-catalog.mjs`, `npm run init-catalog` | `initCatalog(argv, { root }) -> { name, contactRoute, stewards, removed, kept }`; exports `templateHistory` and `templateOnlyTests`. Parses and checks arguments, plans every change in memory, validates the catalog as it would be, and only then writes: `catalog.yml`, an empty `reference-queries.yml`, removal of sample ids, `CODEOWNERS`, the empty narrative, removal of template-only paths, the copy's identity lines, then the catalog build. Prints the sample-release note. | B9–B13, B15, B16, B23, B24, B26, B32, Q1, Q2 |
 | **Guard test** `scripts/template.test.mjs` | Template-only. Outside the template repository each test skips with its reason. In it: `catalog/` holds exactly what seeding an empty catalog produces, compared both ways, so an edited file, a missing file and an added entry each fail it (`seed` runs on a scratch tree whose `catalog/` holds only the non-sample defaults: `templates/`, `search.yml`, `domains/README.md`); no kept file names a listed organisation; the fixture README states it is invented. | B6, B7, B8, B25, Q3 |
-| **Test source switch** `scripts/acceptance/support.mjs`, `scripts/catalog/catalog-content.test.mjs` | `approvedCatalogFiles()` reads the fixture, not `catalog/`. The content test keeps only "the repository's own catalog validates"; its `SampleCatalog` assertions move to `seed.test.mjs` against the fixture. Any other test found reading the live `catalog/` for content switches the same way. | B13, B21 |
+| **Test source switch** `scripts/acceptance/support.mjs`, `scripts/acceptance/fixtures/approved-catalog/`, `scripts/catalog/catalog-content.test.mjs`, `scripts/catalog/quality.test.mjs` | `approvedCatalogFiles()` reads the frozen baseline `scripts/acceptance/fixtures/approved-catalog/` (the inherited catalog, copied once), not `catalog/`; acceptance tests that read `catalog/` files directly read the baseline. The content test keeps only "the repository's own catalog validates"; its `SampleCatalog` assertions move to `seed.test.mjs` against the `SampleCatalog` fixture, and `quality.test.mjs` reads the fixture's reference queries. | B13, B33 |
 | **Deployed layer** `scripts/acceptance/run.mjs`, `support.mjs` | `DEPLOYED_REPOSITORY` defaults to `originRepository()`. With no deployed files, the deployed run says so and exits 0. | B17, B27 |
 | **Publication note** `scripts/catalog/publish.mjs`, the publish command | `releaseBody` takes the number of sample entries in the released catalog and adds one line when it is above zero. | B30 |
 | **Empty query set** `scripts/catalog/commands/quality.mjs` | With no reference queries, reports "no reference queries" instead of dividing by zero, and publication continues. | B9, U7 |
@@ -289,7 +295,8 @@ feature adds a fixture, three small modules, two commands and changes to five ex
 flowchart LR
   F[Sample fixture] --> S[seed]
   F --> T[Guard test]
-  F --> X[Toolkit tests and local acceptance]
+  F --> X[Unit tests]
+  AB[Frozen acceptance baseline] --> AX[Local acceptance]
   ST[Template state] --> S
   ST --> I[init-catalog]
   ST --> T
@@ -358,7 +365,7 @@ build; neither talks to GitHub.
 | B16 | Initialiser argument checks |
 | B17 | Deployed layer |
 | B18 | README |
-| B21 | Test source switch |
+| B33 | Test source switch (frozen acceptance baseline; `SampleCatalog` for unit tests) |
 | B22 | README |
 | B23 | Initialiser; Template state `sampleIds` |
 | B24 | Initialiser (validate before writing) |
@@ -377,5 +384,6 @@ build; neither talks to GitHub.
 
 ### Decisions
 
-- [ADR 0010: The sample catalog is a bundled fixture that toolkit tests read](../../adr/0010-sample-catalog-as-a-bundled-fixture.md)
+- [ADR 0010: The sample catalog is a bundled fixture that toolkit tests read](../../adr/0010-sample-catalog-as-a-bundled-fixture.md) (superseded by ADR 0012)
 - [ADR 0011: One-time initialiser, with the template's state read from the tree](../../adr/0011-one-time-initialiser-and-template-state.md)
+- [ADR 0012: The sample catalog is a bundled fixture; acceptance reads a frozen baseline](../../adr/0012-sample-fixture-and-frozen-acceptance-baseline.md), superseding ADR 0010
