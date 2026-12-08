@@ -118,3 +118,14 @@ test("B26: the command prints what it removed and kept, and the sample-release n
   assert.match(result.stdout, /^Removed 9 SampleCatalog file\(s\); kept 0 of your own\.$/m);
   assert.ok(result.stdout.includes(SAMPLE_RELEASE_NOTE));
 });
+
+test("B13: a copy just initialised passes its own unit tests, and its local acceptance when asked", { timeout: 600_000 }, async () => {
+  const root = scratchCopy();
+  await initCatalog(ARGS, { root });
+  const unit = spawnSync(process.execPath, ["--test", "scripts/**/*.test.mjs"], { cwd: root, encoding: "utf8", env: { ...process.env, GITHUB_REPOSITORY: "" } });
+  assert.equal(unit.status, 0, unit.stdout.slice(-4000));
+  if (process.env.CATALOG_COPY_ACCEPTANCE === "1") {
+    const acceptance = spawnSync(process.execPath, ["scripts/acceptance/run.mjs", "local"], { cwd: root, encoding: "utf8" });
+    assert.equal(acceptance.status, 0, acceptance.stdout.slice(-4000));
+  }
+});
