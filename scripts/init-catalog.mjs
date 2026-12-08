@@ -99,6 +99,8 @@ function plannedCatalog(root, { name, contactRoute }) {
     files[path] = source.read(path);
   }
   const settings = parseDocument(files["catalog/catalog.yml"] ?? "");
+  const opening = settings.contents?.items?.[0]?.key;
+  if (opening?.commentBefore) opening.commentBefore = opening.commentBefore.replace(/\s*This is the SampleCatalog:[\s\S]*?\.(?=\s*$)/, "");
   settings.set("name", name);
   settings.set("contactRoute", contactRoute);
   files["catalog/catalog.yml"] = String(settings);
@@ -127,11 +129,25 @@ export function rewriteCodeOwners(text, stewards) {
   }).join("\n");
 }
 
-/** Replaces everything before the README's first "## " heading (all of it when there is none). */
+/** The README sections that describe the template and its sample, whose commands refuse once a copy is initialised. */
+const TEMPLATE_SECTIONS = ["Start a catalog from this template", "See it with sample data"];
+
+/** What a copy still has to do once it is initialised, in place of the template's own steps. */
+const NEXT_STEPS = "## Next steps\n\n1. Commit the result of `init-catalog` on a branch and open a pull request.\n2. Protect `main` (`node scripts/catalog.mjs required-checks --apply`, or the branch\n   settings), so every change is reviewed.\n3. Point a pencils-down repository's `.pencils-down/catalog.json` at your catalog's releases.\n\n";
+
+/**
+ * @param {string} text  The template's README.
+ * @param {string} name  The new catalog's name.
+ * @returns {string} The README with everything before its first "## " heading replaced by an intro naming the
+ *   catalog, the template's own sections (TEMPLATE_SECTIONS) replaced by NEXT_STEPS, and every other section kept.
+ */
 function readmeIntro(text, name) {
   const intro = `# ${name}\n\n${name} is an architecture catalog made from [architecture-catalog-template](https://github.com/jamiemitchellconsultants/architecture-catalog-template). Its catalog content is in \`catalog/\`; the toolkit that validates, indexes and publishes it came with the template.\n\nThis repository uses Pencils Down. See [AGENTS.md](AGENTS.md) for the feature lifecycle and\n[the ontology](docs/ontology.md) for catalog terminology.\n\n`;
   const at = text.search(/^## /m);
-  return at === -1 ? intro : intro + text.slice(at);
+  const sections = at === -1 ? [] : text.slice(at).split(/^(?=## )/m);
+  const kept = sections.filter((section) => !TEMPLATE_SECTIONS.includes(section.slice(3, section.indexOf("\n") === -1 ? undefined : section.indexOf("\n")).trim()));
+  const nextSteps = kept.length < sections.length ? NEXT_STEPS : "";
+  return `${intro}${nextSteps}${kept.join("")}`.replace(/\n+$/, "\n");
 }
 
 /** Replaces the paragraph under "## What this repository is". */

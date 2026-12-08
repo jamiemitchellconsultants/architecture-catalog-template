@@ -77,6 +77,8 @@ test("B9: writes the name and contact route, removes the sample, empties the que
   assert.match(read(root, "catalog/catalog.yml"), /^name: Acme catalog$/m);
   assert.match(read(root, "catalog/catalog.yml"), /^contactRoute: Raise an issue in acme\/catalog$/m);
   assert.match(read(root, "catalog/catalog.yml"), /^# Optional, for the catalog-import skill/m, "comments are kept");
+  assert.match(read(root, "catalog/catalog.yml"), /^# The catalog's own settings\.$/m);
+  assert.doesNotMatch(read(root, "catalog/catalog.yml"), /SampleCatalog|invented/, "the copy no longer says it is the sample");
   for (const folder of ["patterns", "technologies"]) assert.deepEqual(existsSync(join(root, "catalog", folder)) ? readdirSync(join(root, "catalog", folder)) : [], []);
   assert.deepEqual(readdirSync(join(root, "catalog/domains")), ["README.md"]);
   assert.match(read(root, "catalog/reference-queries.yml"), /^queries: \[\]$/m);
@@ -141,6 +143,9 @@ test("B32: the README, the AGENTS.md line and the narrative title name the new c
   await initCatalog(ARGS, { root });
   assert.match(read(root, "README.md"), /^# Acme catalog\n\nAcme catalog is an architecture catalog made from \[architecture-catalog-template\]/);
   assert.doesNotMatch(read(root, "README.md"), /^# Architecture Catalog Template/m);
+  assert.doesNotMatch(read(root, "README.md"), /^## (Start a catalog from this template|See it with sample data)$/m);
+  assert.doesNotMatch(read(root, "README.md"), /npm run (init-catalog|seed)/, "no command that now refuses");
+  assert.match(read(root, "README.md"), /^## Next steps$/m);
   assert.match(read(root, "AGENTS.md"), /^Acme catalog: an architecture catalog made from architecture-catalog-template\.$/m);
   assert.doesNotMatch(read(root, "AGENTS.md"), /^architecture-catalog-template: a GitHub template/m);
   assert.equal(JSON.parse(read(root, ".project-narrative.json")).title, "Acme catalog — Project Narrative");
