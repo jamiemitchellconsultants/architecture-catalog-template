@@ -134,8 +134,10 @@ test("B16: with the network blocked, search says it could not fetch the index an
   assert.doesNotMatch(result.stdout + result.stderr, /No catalog entry matched/);
 });
 
+// The deployed catalog publishes the SampleCatalog (feature #13), on which the local layer's question
+// scores just above the threshold, so the deployed check asks one the sample has nothing for.
 test("B17 and B41: with no good match, search says so and names the closest domains to ask", { skip }, async () => {
-  const { out } = await searchDeployed(["can I use a low-code workflow SaaS for our crew rostering approvals"]);
+  const { out } = await searchDeployed(["how do we print boarding passes at the gate"]);
   assert.match(out, /No catalog entry matched closely enough\. Try describing what you need differently/);
   assert.match(out, /Closest guidance domains to ask:\n {2}- .+/);
 });

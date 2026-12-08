@@ -366,12 +366,12 @@ Four steps recur in the local walkthroughs:
 
 #### B17: No good match is stated plainly
 
-1. Search for "can I use a low-code workflow SaaS for our crew rostering approvals". **Local:** search locally.
+1. Search for "can I use a low-code workflow SaaS for our crew rostering approvals". **Local:** search locally. **Deployed:** search for "how do we print boarding passes at the gate" instead: the template publishes the `SampleCatalog` (feature #13), on which the first question scores just above the relevance threshold.
    - Expected: "No catalog entry matched closely enough", the catalog revision searched, and a suggestion to describe the need differently.
 
 #### B41: With no matching entry, search names who to ask
 
-1. Search for "can I use a low-code workflow SaaS for our crew rostering approvals".
+1. Search for "can I use a low-code workflow SaaS for our crew rostering approvals". **Deployed:** search for "how do we print boarding passes at the gate" instead: the template publishes the `SampleCatalog` (feature #13), on which the first question scores just above the relevance threshold.
    - Expected: as well as B17's message, a list "Closest guidance domains to ask" names one to three domains, each with its authority and contact route, or, as now, that no authority is assigned and the catalog's contact route.
 
 #### B42: A developer can search for who has authority
