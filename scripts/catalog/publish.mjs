@@ -73,16 +73,22 @@ export function getReleaseByTag(github, tag) {
 /**
  * @param {string} revision        Full commit.
  * @param {string} contractCommit  The commit of the contract check that passed.
- * @returns {string} The release description.
+ * @param {number} [sampleEntries]  How many released entries are SampleCatalog entries (B30).
+ * @returns {string} The release description; with sampleEntries above 0 it ends with a line saying so.
  */
-export function releaseBody(revision, contractCommit) {
-  return [
+export function releaseBody(revision, contractCommit, sampleEntries = 0) {
+  const lines = [
     `Catalog revision: ${revision}`,
     "",
     "The SemanticIndex and CatalogSnapshot of the architecture catalog at this revision, built by the publish-index workflow.",
     "",
     `Contract check: pencils-down@${contractCommit} (${CONTRACT_TAG})`,
-  ].join("\n");
+  ];
+  if (sampleEntries > 0) {
+    const count = sampleEntries === 1 ? "1 entry in this release is" : `${sampleEntries} entries in this release are`;
+    lines.push("", `Sample content: ${count} invented sample content from architecture-catalog-template, not guidance about a real organisation.`);
+  }
+  return lines.join("\n");
 }
 
 /**
@@ -149,12 +155,13 @@ function cleanUp(github, revision) {
  * Creates the release for a revision, never marked latest, or refreshes one that is not latest,
  * and uploads every file. If any step fails, the release and its tag are deleted first.
  * @param {ReturnType<typeof import("./github.mjs").makeGitHub>} github
- * @param {{revision: string, files: string[], contractCommit: string}} input
+ * @param {{revision: string, files: string[], contractCommit: string, sampleEntries?: number}} input
+ *   sampleEntries: how many released entries are SampleCatalog entries (B30); 0 when omitted.
  * @returns {{tag: string, id: number, uploaded: string[]}}
  * @throws {Error} When the release is already the latest, or when creating or uploading failed
  *   (after deleting what was made).
  */
-export function createOrRefreshRelease(github, { revision, files, contractCommit }) {
+export function createOrRefreshRelease(github, { revision, files, contractCommit, sampleEntries = 0 }) {
   const tag = releaseTag(revision);
   const existing = getReleaseByTag(github, tag);
   if (existing) {
@@ -163,7 +170,7 @@ export function createOrRefreshRelease(github, { revision, files, contractCommit
       throw new Error(`${tag} is already the latest release, so it is not refreshed; publish a new commit to change it`);
     }
   }
-  const body = releaseBody(revision, contractCommit);
+  const body = releaseBody(revision, contractCommit, sampleEntries);
   try {
     const release =
       existing ??

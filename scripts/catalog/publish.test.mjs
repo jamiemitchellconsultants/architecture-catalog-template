@@ -257,3 +257,10 @@ test("the publish subcommand needs a known action", async () => {
   assert.equal(await main(["publish", "upload"], c.io), EXIT.ERROR);
   assert.match(c.stderr(), /create, discard, promote or prune/);
 });
+
+test("B30: the description says how many entries are sample content, and nothing when none are", () => {
+  assert.doesNotMatch(releaseBody(NEW, CHECK), /sample content/);
+  assert.doesNotMatch(releaseBody(NEW, CHECK, 0), /sample content/);
+  assert.match(releaseBody(NEW, CHECK, 1), /^Sample content: 1 entry in this release is invented sample content from architecture-catalog-template, not guidance about a real organisation\.$/m);
+  assert.match(releaseBody(NEW, CHECK, 6), /^Sample content: 6 entries in this release are invented sample content from architecture-catalog-template, not guidance about a real organisation\.$/m);
+});
