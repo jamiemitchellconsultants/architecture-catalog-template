@@ -1,0 +1,25 @@
+# Real organisations that must never be named in the template's kept files (B7). The guard test
+# matches each line as whole words, ignoring case, against every tracked file outside the history
+# paths. This file is public: never add a confidential client's name to it. Vendors whose public
+# documentation or products the toolkit cites (for example cloud providers) are not listed.
+Lloyds Banking Group
+Barclays
+HSBC
+NatWest
+Tesco
+Sainsbury's
+British Airways
+Lufthansa
+Ryanair
+easyJet
+Unilever
+Vodafone
+BT Group
+Deloitte
+Accenture
+Capgemini
+Aviva
+Legal & General
+Rolls-Royce
+BAE Systems
+Marks & Spencer
