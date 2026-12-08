@@ -33,6 +33,7 @@ This document records what was asked, what was decided, why, and what followed.
 | [23](#entry-docs-dev-plan-plans-for-the-sample-catalog-and-init-catalog-13) | 2026-12-08 | docs(dev-plan): plans for the sample catalog and init-catalog (#13) | product | - The local acceptance suite reads a frozen baseline of the inherited catalog, `scripts/acceptance/fixtures/approved-catalog/`. Unit tests read the `SampleCatalog`. No test reads the live `catalog/` except to check that it validates. |
 | [24](#entry-feat-synthetic-sample-catalog-and-init-catalog-13) | 2026-12-08 | feat: synthetic sample catalog and init-catalog (#13) | product | - The sample is a bundled fixture that the template's `catalog/` must equal, kept honest by a template-only guard test (ADR 0012, superseding ADR 0010). |
 | [25](#entry-test-acceptance-13-deployed-results-and-2-s-required-in-search-walkthrou) | 2026-12-08 | test(acceptance): #13 deployed results and #2's Required-in-search walkthrough | product | Jamie kept the relevance threshold at 0.55. The search output was "good enough for a human to use", and tuning on six entries with a 0.02 margin would overfit. |
+| [26](#entry-fix-sample-count-in-releases-and-init-catalog-all-or-nothing-final-revie) | 2026-12-08 | fix: sample count in releases and init-catalog all-or-nothing (final review) | product | Sample content is counted only in a copy that still carries the template marker. `init-catalog` reads every file it rewrites before its first change and removes the marker last. |
 
 ---
 
@@ -813,3 +814,29 @@ Jamie kept the relevance threshold at 0.55. The search output was "good enough f
 ---
 
 AI-Fingerprint: sha256:4688ea4154f4
+
+---
+
+<a id="entry-fix-sample-count-in-releases-and-init-catalog-all-or-nothing-final-revie"></a>
+
+## Entry 26 — 2026-12-08 — fix: sample count in releases and init-catalog all-or-nothing (final review)
+
+*Kind: product. Status: accepted.*
+
+## Context
+
+The final whole-branch review of the template plan found that a real catalog's entries could be labelled as invented sample content, and that `init-catalog` could leave a half-initialised copy despite promising to change nothing when it refuses.
+
+## Decision
+
+Sample content is counted only in a copy that still carries the template marker. `init-catalog` reads every file it rewrites before its first change and removes the marker last.
+
+## Consequences
+
+A copy's releases stop calling its own entries sample content once it is initialised. `init-catalog` refuses cleanly on a damaged copy. A failure inside the final build can still leave rewritten files, but the copy stays uninitialised, and the run can be repeated after the cause is fixed.
+
+---
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+AI-Fingerprint: sha256:adbd683425f1
