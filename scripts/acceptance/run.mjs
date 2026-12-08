@@ -16,12 +16,24 @@ import { readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { originRepository, TEMPLATE_REPOSITORY } from "../template-state.mjs";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const ROOT = resolve(HERE, "../..");
 
 /** The Q4 timing test, kept with the toolkit's tests, that the local run includes. */
 const Q4_TIMING = join(ROOT, "scripts/catalog/search.timing.model.test.mjs");
+
+/** The message the deployed run prints when the copy has no deployed acceptance tests (B17). */
+export const NO_DEPLOYED_TESTS = "There are no deployed acceptance tests in this catalog: init-catalog removed the template's, which check its own published sample.";
+
+/**
+ * @param {string[]} files  The deployed run's test files.
+ * @returns {string|null} NO_DEPLOYED_TESTS when there are none, so the run says so and succeeds; otherwise null.
+ */
+export function deployedSummary(files) {
+  return files.length === 0 ? NO_DEPLOYED_TESTS : null;
+}
 
 /**
  * @param {string} name  An acceptance test file's name.
@@ -53,7 +65,7 @@ export function plan(argv, env = process.env) {
     return { files: [...files, Q4_TIMING], env: { ...env, CATALOG_MODEL_DIR: modelDir, CATALOG_ACCEPTANCE_DEPLOYED: undefined } };
   }
   if (where === "deployed") {
-    const repository = values.repository ?? env.CATALOG_ACCEPTANCE_REPOSITORY;
+    const repository = values.repository ?? env.CATALOG_ACCEPTANCE_REPOSITORY ?? originRepository(ROOT) ?? TEMPLATE_REPOSITORY;
     return { files: acceptance.filter(isDeployed).map((name) => join(HERE, name)), env: { ...env, CATALOG_ACCEPTANCE_DEPLOYED: "1", CATALOG_ACCEPTANCE_REPOSITORY: repository } };
   }
   throw new Error(`the environment must be local or deployed; found "${where}"`);
@@ -62,9 +74,15 @@ export function plan(argv, env = process.env) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const { files, env } = plan(process.argv.slice(2));
-    const clean = Object.fromEntries(Object.entries(env).filter(([, value]) => value !== undefined));
-    const result = spawnSync(process.execPath, ["--test", "--test-concurrency=1", ...files], { cwd: ROOT, env: clean, stdio: "inherit" });
-    process.exitCode = result.status ?? 1;
+    const summary = env.CATALOG_ACCEPTANCE_DEPLOYED === "1" ? deployedSummary(files) : null;
+    if (summary !== null) {
+      process.stdout.write(`${summary}\n`);
+      process.exitCode = 0;
+    } else {
+      const clean = Object.fromEntries(Object.entries(env).filter(([, value]) => value !== undefined));
+      const result = spawnSync(process.execPath, ["--test", "--test-concurrency=1", ...files], { cwd: ROOT, env: clean, stdio: "inherit" });
+      process.exitCode = result.status ?? 1;
+    }
   } catch (error) {
     process.stderr.write(`acceptance: ${error.message}\n`);
     process.exitCode = 1;

@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { main } from "../catalog/cli.mjs";
 import { defaultContractProcess } from "../catalog/contract-check.mjs";
 import { captureIo, gitRepoWithOrigin, writeFiles } from "../catalog/test-support.mjs";
+import { originRepository, TEMPLATE_REPOSITORY } from "../template-state.mjs";
 
 /** The root of this repository. */
 export const REPO_ROOT = fileURLToPath(new URL("../../", import.meta.url));
@@ -30,8 +31,8 @@ export const NEEDS_MODEL = MODEL_DIR ? false : "set CATALOG_MODEL_DIR to a folde
 export const NEEDS_DEPLOYED =
   process.env.CATALOG_ACCEPTANCE_DEPLOYED === "1" ? false : "set CATALOG_ACCEPTANCE_DEPLOYED=1, signed in with gh, to run against the deployed catalog";
 
-/** The deployed catalog's repository. */
-export const DEPLOYED_REPOSITORY = process.env.CATALOG_ACCEPTANCE_REPOSITORY ?? "jamiemitchellconsultants/architecture-catalog-template";
+/** The deployed catalog's repository: CATALOG_ACCEPTANCE_REPOSITORY, else this checkout's origin, else the template (B27). */
+export const DEPLOYED_REPOSITORY = process.env.CATALOG_ACCEPTANCE_REPOSITORY ?? originRepository(REPO_ROOT) ?? TEMPLATE_REPOSITORY;
 
 /** @returns {import("../catalog/types.mjs").ContractProcess} The real git ls-remote and npx, which need GitHub. */
 export const realContract = () => defaultContractProcess();
