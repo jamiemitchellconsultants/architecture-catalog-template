@@ -20,8 +20,10 @@ of manual typing, and a missed step leaves the template's content or owners in t
 
 - **Jamie, as the template's maintainer**, who wants its public releases to be a working example
   and wants no real organisation's content ever to reach it.
-- **A catalog owner starting a new catalog** from the template (Jamie for a future client, or anyone
-  else), who wants an empty, correctly owned catalog with the least typing.
+- **A team starting its own catalog** from the template (Jamie for a future client, or anyone
+  else). It first wants to get familiar with how the catalog works and what it can do, using the
+  sample content, and then wants an empty, correctly owned catalog with the least typing: either by
+  clearing the sample out of the copy it tried things in, or by making a fresh copy.
 - **Readers of the public sample**: developers and tool authors, including pencils-down's catalog
   consult, who use the template's releases to see what a catalog provides.
 
@@ -35,8 +37,10 @@ of manual typing, and a missed step leaves the template's content or owners in t
 3. **Starting a catalog takes one command.** Measure: after "Use this template", one
    `npm run init-catalog` with a name, contact route and stewards leaves a copy whose tests and
    acceptance pass, with no sample content, no template history and the stewards as code owners.
-4. **The sample can always be seen again.** Measure: `npm run seed` in any copy, including an
-   initialised one, writes the sample catalog into `catalog/`.
+4. **A team can learn the catalog from the sample before it commits to its own.** Measure: a fresh
+   copy starts with the sample catalog, and `npm run seed` restores it in any copy not yet
+   initialised; once a copy is initialised, `npm run seed` refuses, so sample content never reaches
+   a live catalog's releases, and the sample stays visible in the template's own releases.
 
 ### Scope
 
@@ -49,8 +53,8 @@ of manual typing, and a missed step leaves the template's content or owners in t
   organisation.
 - A one-time `init-catalog` command for new copies, modelled on division-ontology's
   `init-division`: name, contact route and stewards as arguments; removes the sample entries,
-  domains and technologies, the planning history and the template-only tests; resets the narrative
-  and code owners; refuses to run on a copy that already has its own entries.
+  domains and technologies (keeping any entries the team added while trying it out), the planning
+  history and the template-only tests; resets the narrative and code owners.
 - README sections on starting a catalog from the template and on seeing it with sample data.
 - Acceptance tests that quoted the inherited contact route read it from `catalog/catalog.yml`.
 
@@ -83,3 +87,154 @@ This records what was said, not what was decided; the sections above it are the 
 - Yes, publish live. See division-ontology on how it bundles a synthetic seed.
 - The demo repo is explicitly synthetic data, there is a seeding set up, no actual data will be
   used; it won't even run in an environment that can access real data.
+- (Added in the analyst review, 2026-12-08.) I am trying to put myself in place of a team creating
+  their own architecture-catalog from this template. I can see they will want to get familiar with
+  how the catalog works and what they can do with it. For that they probably want to seed it with
+  data from the template. Then they would either make a new repo without seed data to take forward
+  or want to clear the seed data out.
+
+## [Analyst] Behaviours
+
+The `SampleCatalog` is the synthetic catalog bundled in `test/fixtures/sample-catalog/`. A copy is a
+repository made from this template with "Use this template". Its history paths are `narrative/`,
+`Narrative.md`, `docs/adr/`, `docs/features/`, `docs/superpowers/` and
+`docs/detailed-implementations/`.
+
+### Outcome 1: the template publishes a working synthetic catalog
+
+- **B1 (P1).** Given the template's `catalog/` holds the `SampleCatalog`, when a merge to `main`
+  publishes, then the release's `SemanticIndex` and `CatalogSnapshot` hold every `CatalogEntry` of
+  the `SampleCatalog`, among them at least one at each `GuidanceStrength` and both
+  `ArchitecturePattern` and `TechnologyChoice` entries.
+- **B2 (P1).** Given the published `SampleCatalog`, when a reader searches with a query the
+  `SampleCatalog`'s Required entry answers, then that entry is among the first five results and is
+  shown as Required. (This is the walkthrough architecture-catalog's #106 asked for.)
+- **B3 (P1).** Given the `SampleCatalog`, when a reader asks who to ask about any of its entries,
+  then the answer names an invented authority and contact route from one of at least three
+  `GuidanceDomain`s, which include identity-and-access and integration.
+- **B4 (P1).** Given the `SampleCatalog`, when a reader filters search by `stack` or `hosting`, then
+  only entries carrying that `ApplicabilityTag` are returned; its `ApplicabilityVocabulary` has the
+  dimensions `workload-type`, `stack` and `hosting`.
+- **B5 (P1).** Given the `SampleCatalog`, when its reference queries are measured at publication,
+  then every query names a record of the `SampleCatalog` and the report is attached as today.
+
+### Outcome 2: the sample stays synthetic
+
+- **B6 (P1).** Given the template repository itself, when a file under `catalog/` differs from what `npm run seed`
+  writes, then `npm test` fails, naming the differing files and `npm run seed` as the fix.
+- **B7 (P1).** Given a tracked file outside the history paths and outside
+  `test/fixtures/real-organisations.txt` itself, when it contains a name from that list (whole
+  words, ignoring case), then `npm test` fails, naming the file, the line and the name.
+- **B25 (P1).** Given a copy that has not been initialised, where a team is trying the catalog out
+  with its own trial entries, when `npm test` runs locally or in CI, then the B6 to B8 checks are
+  skipped, each saying it applies only in the template repository; every other test runs.
+- **B8 (P1).** Given the fixture's `README.md`, when `npm test` runs, then it fails unless the README
+  states that every entry, domain and authority is invented and is not guidance about any real
+  organisation.
+
+### Outcome 3: starting a catalog takes one command
+
+- **B9 (P1).** Given a fresh copy, when the owner runs
+  `npm run init-catalog -- --name <text> --contact-route <text> --steward <login> [--steward <login>]...`,
+  then `catalog/catalog.yml` carries that name and contact route; every entry under
+  `catalog/patterns/` and `catalog/technologies/` and every domain under `catalog/domains/` except
+  its `README.md` is removed; `catalog/reference-queries.yml` holds no queries;
+  `catalog/templates/`, `catalog/applicability-vocabulary.yml` and `catalog/search.yml` stay; and
+  the catalog's generated text is rebuilt.
+- **B10 (P1).** Given a fresh copy, when `init-catalog` runs, then every rule line in
+  `.github/CODEOWNERS` has its owners replaced by the stewards (written as `@login`, whether or not
+  the `@` was given), and comment lines and blank lines are kept as they were.
+- **B11 (P1).** Given a fresh copy, when `init-catalog` runs, then `narrative/entries/` is empty and
+  `Narrative.md` equals what compiling no fragments produces.
+- **B12 (P1).** Given a fresh copy, when `init-catalog` runs, then every path in its exported
+  `templateHistory` and `templateOnlyTests` lists is removed. `templateOnlyTests` holds the guard
+  test, the `init-catalog` tests and the deployed acceptance files
+  (`scripts/acceptance/deployed.acceptance.mjs` and every `*.deployed.acceptance.mjs`), because they
+  check the template's own published sample. The `SampleCatalog` fixture, shipped feature documents
+  and ADRs stay.
+- **B13 (P1).** Given a copy just initialised, when the owner runs `npm test` and
+  `npm run acceptance`, then both pass.
+- **B23 (P1).** Given a copy where a team has tried the catalog out, adding its own entries or
+  domains beside the `SampleCatalog`, when `init-catalog` runs, then it removes only the
+  `SampleCatalog`'s ids (including sample entries edited in place), keeps the team's own entries
+  and domains, and lists what it removed and what it kept.
+- **B24 (P1).** Given a kept entry or domain that would not validate once the `SampleCatalog` is
+  removed (for example, an entry in a sample domain), when `init-catalog` runs, then it refuses,
+  naming each kept file and the sample id it depends on, and changes no file.
+- **B15 (P1).** Given a copy where `scripts/template.test.mjs` is gone, when `init-catalog` runs,
+  then it refuses, saying the copy is already initialised, and changes no file.
+- **B16 (P1).** Given `--name`, `--contact-route` or every `--steward` is missing or empty, or an
+  unknown option is given, when `init-catalog` runs, then it refuses, naming each problem and the
+  full usage, and changes no file.
+- **B17 (P2).** Given an initialised copy, when the owner runs `npm run acceptance:deployed`, then it
+  says there are no deployed acceptance tests in this catalog and exits 0.
+- **B26 (P2).** Given a copy that published releases while the team tried the sample out, when
+  `init-catalog` finishes, then it says those releases hold sample content, that the first
+  publication after the change becomes the latest release, and gives the one `gh` command that
+  deletes the sample releases.
+- **B27 (P2).** Given a copy that has not been initialised, when the team runs
+  `npm run acceptance:deployed` without `--repository`, then it checks the copy's own repository,
+  read from its `origin` remote, not the template.
+- **B18 (P1).** Given the template's README, when a reader looks for how to start a catalog, then
+  "Start a catalog from this template" gives the steps: use the template, run `init-catalog` once,
+  try the sample out in the copy (the copy starts with it, so its first releases publish it), then
+  either run `init-catalog` in that copy or make a fresh copy and run it there, protect `main`, and
+  point a pencils-down repository's `.pencils-down/catalog.json` at the new
+  catalog's releases.
+
+### Outcome 4: the sample can always be seen again
+
+- **B29 (P1).** Given a checkout that has not been initialised, when the owner runs
+  `npm run seed`, then the `SampleCatalog`'s files are written into `catalog/` (restoring any the
+  team edited), the team's own entries and domains are left as they are, the generated text is
+  rebuilt, and a second run changes no file.
+- **B28 (P1).** Given an initialised copy (`scripts/template.test.mjs` is gone), when the owner runs
+  `npm run seed`, then it refuses, saying sample content would reach the catalog's next release,
+  points at the template's releases or a fresh copy, and changes no file.
+- **B21 (P1).** Given any copy, when `npm test` or `npm run acceptance` runs, then the toolkit's tests
+  read the `SampleCatalog` fixture, not the copy's own `catalog/`; the only test of the live
+  `catalog/` is that it validates.
+- **B22 (P2).** Given the template's README, when a reader looks for the sample, then "See it with
+  sample data" points at the template's own releases and at `npm run seed` in a scratch checkout.
+
+### Quality attributes
+
+- **Q1 (outcome 3, 4).** `init-catalog` and `seed` check everything before writing anything: on any
+  refusal, `git status --porcelain` is unchanged.
+- **Q2 (outcome 3, 4).** `init-catalog` and `seed` need no network access and each finish in under
+  60 seconds on a developer laptop, after `npm ci`.
+- **Q3 (outcome 2).** The guard tests add under 5 seconds to `npm test`.
+- **Q4 (outcome 2).** No file of the `SampleCatalog` names a real organisation, person, product
+  vendor's customer or internal URL; its links point only at public documentation.
+
+### Uncertainties
+
+| # | Question | Decision |
+| --- | --- | --- |
+| U1 | Which catalog do the toolkit's tests run against? | The `SampleCatalog` fixture, so every copy can prove its toolkit (Jamie, 2026-12-08). B21. |
+| U2 | What happens to the deployed acceptance tests in a copy? | They are template-only and `init-catalog` removes them (Jamie, 2026-12-08). B12, B17. |
+| U3 | A copy has edited, or added to, the seed's files. | Sample ids are removed even when edited; the team's own entries are kept (Jamie's journey, 2026-12-08). B23, B24. |
+| U4 | What counts as already initialised? | `scripts/template.test.mjs` is gone. It is the first template-only file and nothing else removes it. Analyst's call. B15. |
+| U5 | What does the guard test treat as a kept file? | A tracked file outside the history paths and outside the names list itself. History records past decisions and may name the private repository. Analyst's call. B7. |
+| U6 | Can `seed` run in an initialised copy? | No: it refuses, so sample content never reaches a live catalog's releases (Jamie, 2026-12-08, by pushback amending outcome 4). Before initialisation it restores the sample beside the team's own entries. B29, B28. |
+| U7 | What do reference queries hold after `init-catalog`? | None. Queries name sample ids, which are removed; the publication reports an empty set as it does today. Analyst's call. B9. |
+| U8 | Does `init-catalog` reset the `ApplicabilityVocabulary`? | No. Its dimensions are generic and the copy edits them by pull request. Analyst's call. B9. |
+| U10 | Do the guard tests run in a copy being tried out? | No: they apply only in the template repository, so a team's trial entries do not fail CI. Analyst's call from Jamie's journey. B25. |
+| U9 | Who checks that a name list is complete? | Deferred, out of scope: the list starts from common real organisations and the clean-before-public check is the backstop. |
+
+### Retired behaviours
+
+- **B20** (seed refuses when `catalog/` holds non-sample ids). Retired 2026-12-08: before
+  initialisation a team's trial entries sit beside the sample, and after it `seed` refuses
+  outright. Replaced by B29 and B28.
+- **B19** (seed writes the sample into a checkout holding only sample ids or none). Retired
+  2026-12-08: its meaning changed to keep a team's trial entries. Replaced by B29.
+- **B14** (refuse when a copy holds non-sample entries). Retired 2026-12-08: a team trying the
+  catalog out adds its own entries before clearing the sample, so `init-catalog` keeps them.
+  Replaced by B23 and B24.
+
+### Terms
+
+- `SampleCatalog` (new): the synthetic catalog bundled with the template as a fixture, for an
+  invented organisation. `npm run seed` writes it into `catalog/`; the template's releases publish
+  it; toolkit tests read it.

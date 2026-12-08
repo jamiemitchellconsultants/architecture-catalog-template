@@ -39,6 +39,7 @@ error.
 | `ApplicabilityVocabulary` |  | The single catalog file listing each applicability dimension and its allowed values. The compliance team extends it by pull request like any other change. |
 | `SemanticIndex` |  | A static, documented, versioned publication of every approved CatalogEntry and every GuidanceDomain at one CatalogRevision, which supports searching the catalog by meaning without depending on any consumer. |
 | `CatalogSnapshot` |  | One JSON file holding every approved CatalogEntry at one CatalogRevision in the shape the CatalogContract sets, published beside the SemanticIndex in the same release. It is generated from the same approved content as the index, carries no vectors, and needs no new entry field. |
+| `SampleCatalog` |  | The synthetic catalog bundled with the template as a fixture, for an invented organisation. npm run seed writes it into catalog/, the template's releases publish it, and the toolkit's tests read it. |
 
 ---
 
@@ -101,4 +102,6 @@ error.
 - **`SemanticIndex`** — is published only together with a CatalogSnapshot at the same CatalogRevision.
 - **`CatalogSnapshot`** — contains every CatalogEntry at its CatalogRevision exactly once and nothing else.
 - **`CatalogSnapshot`** — is published only when it passes the contract check of the CatalogContract version it names; when it fails, neither it nor its SemanticIndex is published, and the last published release stays the latest.
+- **`SampleCatalog`** — names no real organisation and states that it is invented.
+- **`SampleCatalog`** — has at least one CatalogEntry at each GuidanceStrength.
 - **`ApplicabilityTag`** — uses only a dimension and value listed in the ApplicabilityVocabulary.

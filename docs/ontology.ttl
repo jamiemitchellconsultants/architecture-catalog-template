@@ -93,6 +93,13 @@
     kit:invariant "contains every CatalogEntry at its CatalogRevision exactly once and nothing else." ;
     kit:invariant "is published only when it passes the contract check of the CatalogContract version it names; when it fails, neither it nor its SemanticIndex is published, and the last published release stays the latest." .
 
+:SampleCatalog a owl:Class ;
+    rdfs:subClassOf kit:Entity ;
+    rdfs:label "SampleCatalog" ;
+    rdfs:comment "The synthetic catalog bundled with the template as a fixture, for an invented organisation. npm run seed writes it into catalog/, the template's releases publish it, and the toolkit's tests read it." ;
+    kit:invariant "names no real organisation and states that it is invented." ;
+    kit:invariant "has at least one CatalogEntry at each GuidanceStrength." .
+
 :CatalogRevision a owl:Class ;
     rdfs:subClassOf kit:ValueObject ;
     rdfs:label "CatalogRevision" ;
