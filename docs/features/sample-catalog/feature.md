@@ -36,7 +36,8 @@ of manual typing, and a missed step leaves the template's content or owners in t
    `SampleCatalog` or a kept file names a real organisation.
 3. **Starting a catalog takes one command.** Measure: after "Use this template", one
    `npm run init-catalog` with a name, contact route and stewards leaves a copy whose tests and
-   acceptance pass, with no sample content, no template history and the stewards as code owners.
+   acceptance pass, with no sample content, no planning history and the stewards as code owners;
+   shipped feature documents and ADRs stay.
 4. **A team can learn the catalog from the sample before it commits to its own.** Measure: a fresh
    copy starts with the sample catalog, and `npm run seed` restores it in any copy not yet
    initialised; once a copy is initialised, `npm run seed` refuses, so sample content never reaches
