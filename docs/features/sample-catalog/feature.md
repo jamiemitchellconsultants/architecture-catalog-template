@@ -387,3 +387,245 @@ build; neither talks to GitHub.
 - [ADR 0010: The sample catalog is a bundled fixture that toolkit tests read](../../adr/0010-sample-catalog-as-a-bundled-fixture.md) (superseded by ADR 0012)
 - [ADR 0011: One-time initialiser, with the template's state read from the tree](../../adr/0011-one-time-initialiser-and-template-state.md)
 - [ADR 0012: The sample catalog is a bundled fixture; acceptance reads a frozen baseline](../../adr/0012-sample-fixture-and-frozen-acceptance-baseline.md), superseding ADR 0010
+
+## [User] Runbook, user guide and acceptance
+
+Behaviour ids (B) and quality attribute ids (Q) are those in the Analyst section above. Terms follow
+[the ontology](../../ontology.md).
+
+### Runbook
+
+This feature adds no server, secret or setting. It adds two commands, `npm run seed` and
+`npm run init-catalog`, a fixture, `test/fixtures/sample-catalog/`, and the template-only guard test
+`scripts/template.test.mjs`. Everything in the
+[shared architecture catalog runbook](../shared-architecture-catalog/05-runbook.md) and the
+[contract snapshot runbook](../catalog-contract-snapshot/05-runbook.md) still applies.
+
+#### Environments
+
+| Environment | What it is | Used for |
+| --- | --- | --- |
+| Local build | A clone of `jamiemitchellconsultants/architecture-catalog-template` on a laptop, with Node.js 24 and `npm ci` run. | Seeding, initialising scratch copies, and the local layer of acceptance. |
+| CI | The `catalog-check` and `publish-index` workflows, in the template and in every copy. | The guard tests run in the template's CI and skip in a copy's (B25). |
+| **Deployed (Published)** | The template repository on GitHub and its latest `index-<short commit>` release, which publishes the `SampleCatalog`. | What readers of the public sample see. **This is the deployed environment that acceptance uses.** |
+
+#### Deploy
+
+Merging a pull request into the template's `main` is the deployment, as before. The template's
+`catalog/` must equal what `npm run seed` writes, so every publication releases the `SampleCatalog`
+(B1). Its release description ends with a line saying how many of its entries are sample content
+(B30).
+
+To change the sample, change `test/fixtures/sample-catalog/`, never `catalog/` directly:
+
+1. Edit or add files under `test/fixtures/sample-catalog/`. Keep every authority and contact route
+   marked `(invented)`, link only to public documentation, and name no real organisation (Q4).
+2. Run `npm run seed`, then `npm test`. The guard test fails, naming the files, if `catalog/` and the
+   fixture differ (B6), and names the file, line and name if a kept file names an organisation in
+   `test/fixtures/real-organisations.txt` (B7).
+3. Add a reference query to `reference-queries.yml` for each entry or domain you add (B5).
+4. Commit both folders in one pull request.
+
+#### Operate
+
+| Task | Command | Notes |
+| --- | --- | --- |
+| Load the sample into a checkout that has not been initialised | `npm run seed` | Restores edited sample files, keeps the team's own entries, rebuilds generated text; a second run changes nothing (B29). |
+| Start a catalog from a copy | `npm run init-catalog -- --name "<name>" --contact-route "<route>" --steward <login> [--steward <login>]...` | Once per copy. Prints what it removed and kept, and how to delete releases that hold sample content (B26). |
+| See what a release holds | `gh release view --repo <owner/name>` | The last line says how many entries are sample content, when any are (B30). |
+| Run the template's acceptance | `npm run acceptance`, then `npm run acceptance:deployed` | In an initialised copy the deployed run says it has no tests and exits 0 (B17). |
+
+Health checks: in the template, `npm test` passes with the guard tests running; the latest release's
+`catalog-snapshot.json` is named `Sample catalog (invented)`.
+
+#### Recover
+
+| Symptom | Cause | Recovery |
+| --- | --- | --- |
+| `npm test` fails B6 in the template, naming files under `catalog/` | `catalog/` was edited directly, or the fixture was changed without seeding. | Move the change into `test/fixtures/sample-catalog/`, run `npm run seed`, delete any file under `catalog/` that seeding does not write. |
+| `npm test` fails B7, naming a file, line and organisation | A kept file names a real organisation. | Remove the name. If the match is wrong (a common word), narrow the line in `real-organisations.txt` in its own reviewed pull request. |
+| `init-catalog` refuses | An argument is missing or wrong (B16), the copy is already initialised (B15), or a kept entry depends on a sample id (B24). | Nothing was written (Q1). Fix what it names (for B24, move the entry into a domain of your own) and run it again. |
+| `init-catalog` ran with the wrong name, route or stewards | — | Its changes are uncommitted: `git restore --staged --worktree . && git clean -fd`, then run it again. After committing, revert the commit. |
+| `seed` refuses | The copy is initialised (B28). | By design. See the sample in the template's releases, or in a fresh copy. |
+| A copy's releases still hold sample content after initialising | They were published while the team tried the sample. | The first publication after the change becomes latest; delete the old ones with the `gh` command `init-catalog` printed (B26). |
+| A publication of the template fails | As in the shared runbook. | As in the shared runbook; the last good release stays latest. |
+
+### User guide
+
+#### For the template's maintainer
+
+The template's `catalog/` is always the `SampleCatalog`, a catalog for an invented organisation. Do
+not edit `catalog/` by hand: change the fixture and run `npm run seed`, as the runbook's Deploy
+section says. `npm test` stops you if the two differ (B6), if a kept file names a real organisation
+(B7), or if the fixture's README stops saying the content is invented (B8). Every release of the
+template publishes the sample (B1), says how many entries are sample content (B30), and its name and
+contact route say it is invented (B31).
+
+#### For a team starting its own catalog
+
+1. **Try it first.** Select **Use this template** on GitHub. Your copy starts with the sample, so
+   its first releases publish it: search it, author an entry, read a release. Its guard tests skip
+   in your copy, so your trial entries do not fail CI (B25). To put the sample back after changing
+   it, run `npm run seed` (B29).
+2. **Clear the sample.** In that copy, or a fresh one, run
+   `npm run init-catalog -- --name "<your catalog>" --contact-route "<how to reach you>" --steward <login>`,
+   with one `--steward` per steward. It writes your name and contact route, removes the sample's
+   entries and domains but keeps yours (B9, B23), makes your stewards the code owners (B10), empties
+   the narrative (B11), removes the template's planning history and template-only tests (B12), and
+   names your catalog in the README, AGENTS.md and the narrative (B32). It checks everything first:
+   if it refuses, nothing has changed (B15, B16, B24). Commit the result on a branch and open a pull
+   request; `npm test` and `npm run acceptance` pass in the copy (B13, B33).
+3. **Protect `main`** with `node scripts/catalog.mjs required-checks --apply`.
+4. **Connect your tools.** Point a pencils-down repository's `.pencils-down/catalog.json` at your
+   catalog's releases. If your copy published sample releases, delete them with the command
+   `init-catalog` printed (B26).
+
+After initialising, `npm run seed` refuses, so sample content never reaches your releases (B28). To
+see the sample again, read the template's releases (B22). Your deployed acceptance run checks your
+own repository (B27), and once initialised it says there are no deployed tests (B17).
+
+#### For readers of the public sample
+
+The template's latest release holds a working catalog for an invented organisation: entries at
+every strength, patterns and technologies (B1), at least three guidance domains with invented
+authorities to ask (B3), and applicability by workload type, stack and hosting (B4). Search it in
+your own words: `node scripts/catalog.mjs search "how must people sign in to a new online application"`
+finds the Required entry, House identity provider, shown as Required (B2). Its quality report
+measures the sample's reference queries (B5).
+
+### Acceptance
+
+Each behaviour has a walkthrough here and an executable test: the local layer in
+`scripts/acceptance/sample-catalog.acceptance.mjs` and the deployed layer at the end of
+`scripts/acceptance/deployed.acceptance.mjs`, which is template-only. What each test checks is
+summarised in plain language in
+[the acceptance tests' summary](../../../scripts/acceptance/README.md#feature-13-sample-catalog-and-init-catalog).
+
+#### Setup
+
+- **Local:** a clone of the template on the branch under test, `npm ci`, and, for B2 and B5,
+  `node scripts/catalog.mjs model-fetch`. **Fresh copy:** `git clone <the clone> /tmp/copy && cd /tmp/copy && ln -s "$OLDPWD/node_modules" node_modules`.
+  **Sample index:** in a fresh copy, `node scripts/catalog.mjs index --revision HEAD --repository jamiemitchellconsultants/architecture-catalog-template --out dist/semantic-index.json`,
+  then `node scripts/catalog.mjs snapshot --index dist/semantic-index.json --repository jamiemitchellconsultants/architecture-catalog-template --out dist/catalog-snapshot.json`.
+- **Deployed:** `gh auth login`; the latest release of `jamiemitchellconsultants/architecture-catalog-template`,
+  after #19 has merged and published.
+
+#### Walkthroughs
+
+- **B1.** Local: build the sample index and snapshot. Deployed: `gh release download --repo jamiemitchellconsultants/architecture-catalog-template --pattern 'catalog-snapshot.json' --dir /tmp/latest`.
+  Expected: an entry for every file under `test/fixtures/sample-catalog/patterns/` and
+  `technologies/`, strengths `required`, `preferred`, `permitted`, `discouraged` and `prohibited`,
+  and kinds `pattern` and `technology`.
+- **B2 (and #2).**
+  1. `node scripts/catalog.mjs search "how must people sign in to a new online application"` (local: add `--index dist/semantic-index.json --model-dir .cache/model`). Expected: `House identity provider — TechnologyChoice, strength: Required` among the first five.
+  2. The same with `--strength Required`. Expected: only Required entries.
+  3. `search "can my application keep its own usernames and passwords"`. Expected: Local user accounts, with `Recorded alternatives: house-identity-provider (Required)`.
+- **B3.** Search `"stop one slow downstream service from taking my whole app down"`. Expected: each
+  result's who-to-ask or authority line is marked `(invented)`; the snapshot's entries name at
+  least three domains, among them Identity and access and Integration.
+- **B4.** Search with `--tag stack:dotnet`, then `--tag hosting:on-premises`. Expected: every result
+  carries that tag; the vocabulary has `workload-type`, `stack` and `hosting`.
+- **B5.** Local: `node scripts/catalog.mjs quality --index dist/semantic-index.json --model-dir .cache/model --out dist/quality-report.md`. Deployed: the release's `quality-report.md`.
+  Expected: `Reference queries: 12.` and every expected record is in the index.
+- **B6.** In a fresh copy, change `title: Circuit breaker` in `catalog/patterns/circuit-breaker.md`,
+  then `GITHUB_REPOSITORY=jamiemitchellconsultants/architecture-catalog-template node --test scripts/template.test.mjs`.
+  Expected: fails, naming `catalog/patterns/circuit-breaker.md` and `npm run seed`.
+- **B7.** In a fresh copy, add `docs/team-note.md` naming the first organisation in
+  `test/fixtures/real-organisations.txt`, `git add` it, and run the guard as in B6. Expected: fails
+  with `docs/team-note.md:<line>: <name>`.
+- **B8.** In a fresh copy, replace `test/fixtures/sample-catalog/README.md` with a title only, and
+  run the guard. Expected: B8 fails.
+- **B25.** In a fresh copy with a trial entry added, run the guard with `GITHUB_REPOSITORY=acme/catalog`.
+  Expected: passes, its three tests skipped with `applies only in the template repository`.
+- **B9, B10, B11, B12, B23, B26, B32.** In a fresh copy, add a domain `payments` and an entry in it,
+  edit `circuit-breaker.md`, then `npm run init-catalog -- --name "Acme catalog" --contact-route "Raise an issue in acme/catalog" --steward acme-architects --steward @acme/reviewers`.
+  Expected: exit 0; `catalog/catalog.yml` holds the name and route; only the team's domain and entry
+  remain, with `reference-queries.yml` empty and the vocabulary, templates and search settings
+  unchanged; `build --check` passes; every CODEOWNERS rule names `@acme-architects @acme/reviewers`;
+  `narrative/entries/` holds only `.gitkeep`; `docs/superpowers/`, `docs/detailed-implementations/`
+  and the template-only tests are gone while the fixture, feature documents and ADRs stay; the README,
+  AGENTS.md and narrative title name Acme catalog; the output says `Removed 9 SampleCatalog file(s); kept 2 of your own.`,
+  lists both kept files, and ends with the sample-release note and its `gh release` command.
+- **B24.** In a fresh copy, add an entry in the sample domain `integration` and run `init-catalog`.
+  Expected: refuses, naming the file and `integration`; `git status --porcelain` unchanged.
+- **B15.** In a fresh copy, delete and commit `scripts/template.test.mjs`, run `init-catalog`.
+  Expected: refuses, saying the copy is already initialised; nothing changed.
+- **B16.** In a fresh copy, run `npm run init-catalog` with no arguments, with `--name " "`, and with
+  `--colour blue`. Expected: each refuses, naming every problem and the usage; nothing changed.
+- **B13, B33.** In a fresh copy, run `init-catalog`, commit, then `npm test` and `npm run acceptance`.
+  Expected: both pass with the copy's `catalog/` empty of entries.
+- **B17.** In that initialised copy, `npm run acceptance:deployed`. Expected: says there are no
+  deployed acceptance tests in this catalog, exit 0.
+- **B27.** In a fresh copy whose `origin` is `git@github.com:acme/catalog.git`, run
+  `node -e 'import("./scripts/acceptance/run.mjs").then(m => console.log(m.plan(["deployed"]).env.CATALOG_ACCEPTANCE_REPOSITORY))'`.
+  Expected: `acme/catalog`.
+- **B30.** Local: build the sample index and snapshot and run `publish create` against a simulated
+  GitHub. Deployed: `gh release view --repo jamiemitchellconsultants/architecture-catalog-template`.
+  Expected: `Sample content: 6 entries in this release are invented sample content from architecture-catalog-template, …`;
+  a catalog with no sample entries gets no such line.
+- **B31.** Read the snapshot's `name` and `contact`. Expected: `Sample catalog (invented)` and a
+  route marked `(invented)`.
+- **B18.** In a fresh copy, run the `npm run init-catalog` line exactly as the README's "Start a
+  catalog from this template" gives it. Expected: exit 0 and `name: Your catalog`; the section names
+  Use this template, protecting `main` with `required-checks --apply`, and `.pencils-down/catalog.json`.
+- **B22.** Read "See it with sample data". Expected: it links the template's releases. In a fresh
+  copy, delete `catalog/patterns/` and run `npm run seed`. Expected: `circuit-breaker.md` is back.
+- **B29.** In a fresh copy, edit `circuit-breaker.md` and add a team entry, run `npm run seed` twice.
+  Expected: the edit is undone, the team entry stays, the second run changes nothing.
+- **B28.** In a fresh copy, delete and commit `scripts/template.test.mjs`, run `npm run seed`.
+  Expected: refuses, saying sample content would reach the next release and pointing at the
+  template's releases; nothing changed.
+
+#### Quality attribute checks
+
+| Id | Kind | Check | Expected |
+| --- | --- | --- | --- |
+| Q1 | Executable, with B15, B16, B24, B28 | `git status --porcelain` before and after each refusal. | Unchanged. |
+| Q2 | Executable | Run `seed`, then `init-catalog`, with every network connection refused (a preload that makes sockets and `fetch` throw), timing each. | Both succeed, each in under 60 s. |
+| Q3 | Executable | Time `node --test scripts/template.test.mjs` in the template. | Under 5 s. |
+| Q4 | Inspection | Read `test/fixtures/sample-catalog/`. | No real person, customer of a real organisation or internal URL; links only to public documentation. |
+
+#### Results
+
+Walkthrough and executable results are pass or fail. "Automated" means the executable test checked
+the walkthrough's known expected results in place of a person, and only misses would be reported.
+
+- **Local build, 2026-12-08:** James Mitchell's laptop (macOS), run by Claude on
+  `feature/sample-catalog/build`: `CATALOG_MODEL_DIR=.cache/model node --test --test-concurrency=1 scripts/acceptance/sample-catalog.acceptance.mjs`
+  (25 tests, all passed); the whole local layer, `npm run acceptance -- --model-dir .cache/model`
+  (116 tests: 115 passed, 1 skipped because gitleaks is not installed); and `npm test` (553 passed,
+  0 failed).
+- **Pushback found and answered:** the build's own B13 unit test could never fail (a nested
+  `node --test` inherited `NODE_TEST_CONTEXT`). Raised to dev-build on #13 and fixed in 4712edb.
+- **Deployed:** not yet run; it runs once #19 has merged and the template has published the sample.
+  Before the merge, the seven deployed checks fail against the inherited catalog, as expected, and
+  every existing deployed check passes.
+
+| Id | Local walkthrough | Local executable | Deployed walkthrough | Deployed executable |
+| --- | --- | --- | --- | --- |
+| B1 | Automated | Pass | Pending merge | Pending merge |
+| B2 | Automated (real model) | Pass | Pending merge, at the keyboard for #2 | Pending merge |
+| B3 | Automated | Pass | Pending merge | Pending merge |
+| B4 | Automated | Pass | Pending merge | Pending merge |
+| B5 | Automated (real model) | Pass | Pending merge | Pending merge |
+| B6 | Automated | Pass | Not applicable: local only | — |
+| B7 | Automated | Pass | Not applicable: local only | — |
+| B8 | Automated | Pass | Not applicable: local only | — |
+| B25 | Automated | Pass | Not applicable: local only | — |
+| B9, B10, B11, B12, B23, B26, B32 | Automated | Pass | Not applicable: local only | — |
+| B24 | Automated | Pass | Not applicable: local only | — |
+| B15 | Automated | Pass | Not applicable: local only | — |
+| B16 | Automated | Pass | Not applicable: local only | — |
+| B13, B33 | Automated | Pass | Not applicable: local only | — |
+| B17 | Automated | Pass | Not applicable: local only | — |
+| B27 | Automated | Pass | Not applicable: local only | — |
+| B30 | Automated (simulated GitHub) | Pass | Pending merge | Pending merge |
+| B31 | Automated | Pass | Pending merge | Pending merge |
+| B18 | Automated | Pass | Not applicable: local only | — |
+| B22 | Automated | Pass | Not applicable: local only | — |
+| B29 | Automated | Pass | Not applicable: local only | — |
+| B28 | Automated | Pass | Not applicable: local only | — |
+| Q1 | Automated | Pass | Not applicable: local only | — |
+| Q2 | Automated | Pass | Not applicable: local only | — |
+| Q3 | Automated | Pass | Not applicable: local only | — |
+| Q4 | Pending: inspection by James Mitchell | — | — | — |

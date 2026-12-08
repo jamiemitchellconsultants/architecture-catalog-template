@@ -158,3 +158,49 @@ The local tests add two samples of their own, kept in `fixtures/contract/`: Hous
 | Q6 | Local, Deployed | Publication refuses an index and snapshot from one commit with `--revision` of another, sending nothing to GitHub. Deployed, the index, snapshot and tag name one commit. | — |
 
 Run them with `npm run acceptance` and `npm run acceptance:deployed`, as above. This feature's tests need no search model.
+
+## Feature #13: sample catalog and init-catalog
+
+This section summarises, in plain language, every executable acceptance test and quality attribute check for the sample catalog and `init-catalog` (feature #13), for the person acting as user to review and approve. The walkthroughs and results are in the User section of [feature.md](../../docs/features/sample-catalog/feature.md#user-runbook-user-guide-and-acceptance).
+
+- **Local** tests work on scratch copies of this repository, running `npm run seed`, `npm run init-catalog` and the guard test as a person types them, or on a temporary clone holding the `SampleCatalog`, indexed with the fake search model. **Local + model** tests use the real search model. Nothing local writes to GitHub; publishing is simulated. In a copy that has been initialised, the tests that start from a fresh copy skip and say why.
+- **Deployed** tests only read the template's latest release with your own gh sign-in. They live in `deployed.acceptance.mjs`, which `init-catalog` removes, so they never run against a copy.
+
+| Id | Runs | What it checks | Not checked |
+| --- | --- | --- | --- |
+| B1 | Local, Deployed | The index and snapshot hold every sample entry and domain, at all five strengths, with both patterns and technologies. | — |
+| B2 | Local + model, Local, Deployed | The reviewed reference query "how must people sign in to a new online application" finds House identity provider in the first five, shown as Required. Narrowed to Required, only Required entries come back. Local user accounts names `house-identity-provider (Required)` as its alternative. Deployed, this is the walkthrough #2 asked for. | — |
+| B3 | Local, Deployed | Every entry's who-to-ask names an authority or contact route marked "(invented)", across at least three domains including Identity and access and Integration. | — |
+| B4 | Local, Deployed | Filtering by a `stack` tag, then a `hosting` tag, returns only entries carrying it, and at least the entry the query names. The vocabulary has workload-type, stack and hosting. | — |
+| B5 | Local + model, Deployed | All 12 reference queries name a record in the index, and the quality report states the measure over the 12. | Whether the 80% target holds: it is not in force below the entry threshold. |
+| B6 | Local | In a template copy, an edited `circuit-breaker.md` makes the guard test fail, naming that file and `npm run seed`. | — |
+| B7 | Local | In a template copy, a new tracked note naming the first listed organisation makes the guard fail with `docs/team-note.md:3: <name>`. | Whether the list of names is complete (U9). |
+| B8 | Local | In a template copy, a fixture README that no longer says the content is invented makes the guard fail. | — |
+| B25 | Local | In a copy being tried out, with a trial entry, the guard passes with all three of its tests skipped as "applies only in the template repository". | — |
+| B9, B10, B11, B12, B23, B26, B32 | Local | One `npm run init-catalog`, in a copy holding a team domain and entry and an edited sample entry, writes the name and route; removes every sample entry and domain, the edited one included; keeps the team's two files; empties the reference queries; leaves vocabulary, templates and search settings; leaves generated text in step; names both stewards on every CODEOWNERS rule; empties the narrative; removes the planning history and the template-only tests but keeps the fixture, feature documents and ADRs; names Acme catalog in the README, AGENTS.md and narrative title; and prints the counts, the kept files and the sample-release note with its `gh release` command. | — |
+| B24 | Local | An entry the team put in the sample domain `integration` makes `init-catalog` refuse, naming the file and `integration`, with nothing changed. | — |
+| B15 | Local | In a copy already initialised, `init-catalog` refuses, saying so, with nothing changed. | — |
+| B16 | Local | No arguments, an empty `--name`, and an unknown `--colour` each make `init-catalog` refuse, naming every problem and the usage, with nothing changed. | — |
+| B13, B33 | Local | A copy just initialised, its catalog empty of entries, passes its own `npm test` and `npm run acceptance`. | — |
+| B17 | Local | In that copy, `npm run acceptance:deployed` prints that there are no deployed acceptance tests and exits 0. | — |
+| B27 | Local | In a copy whose origin is `acme/catalog`, the deployed run would check `acme/catalog`, not the template. | A deployed run against a real copy. |
+| B30 | Local, Deployed | Publishing the sample says "Sample content: 6 entries in this release are invented sample content…" in the release description; a catalog of the team's own entries gets no such line. Deployed, the latest release's description gives the right count. | — |
+| B31 | Local, Deployed | The snapshot's name is "Sample catalog (invented)" and its contact route is marked invented. | — |
+| B18 | Local | The `npm run init-catalog` line copied exactly from the README's "Start a catalog from this template" initialises a fresh copy; the section names Use this template, protecting `main` with `required-checks --apply`, and `.pencils-down/catalog.json`. | A real "Use this template" on GitHub (plan Task 12 does that). |
+| B22 | Local | "See it with sample data" links the template's releases, and `npm run seed` in a copy not yet initialised puts the sample back. | — |
+| B29 | Local | `npm run seed` undoes an edit to a sample entry, keeps the team's entry, and a second run changes nothing. | — |
+| B28 | Local | In an initialised copy, `npm run seed` refuses, saying why and pointing at the template's releases, with nothing changed. | — |
+| Q1 | Local | Every refusal above (B15, B16, B24, B28) leaves `git status --porcelain` exactly as it was. | — |
+| Q2 | Local | `seed` and then `init-catalog` both succeed with every network connection made to fail, each in under 60 seconds. | Git's own network use, which neither command makes. |
+| Q3 | Local | The three guard tests run in under 5 seconds in a template copy. | — |
+| Q4 | — | Not automated: an inspection of the fixture, by a person. | Everything: it is an informal reminder (U12). |
+
+Run them with:
+
+```bash
+CATALOG_MODEL_DIR=.cache/model node --test --test-concurrency=1 scripts/acceptance/sample-catalog.acceptance.mjs
+```
+
+```bash
+npm run acceptance:deployed
+```
