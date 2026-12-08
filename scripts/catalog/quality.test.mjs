@@ -18,7 +18,8 @@ const QUERIES_YAML = `queries:\n${QUERIES.map((q) => `  - query: ${q.query}\n   
 
 test("the reference query set is read, and a malformed one is refused", () => {
   assert.deepEqual(readQueries(QUERIES_YAML), QUERIES);
-  assert.throws(() => readQueries("queries: []\n"), /has no queries/);
+  assert.deepEqual(readQueries("queries: []\n"), []);
+  assert.throws(() => readQueries("other: 1\n"), /has no queries list/);
   assert.throws(() => readQueries("queries:\n  - expect: entry:x\n"), /reference query 1 has no query text/);
   assert.throws(() => readQueries("queries:\n  - query: q\n    expect: circuit-breaker\n"), /must expect entry:<id> or domain:<id>, not "circuit-breaker"/);
 });
@@ -92,4 +93,11 @@ test("Q3: the SampleCatalog's reference queries each expect a record it holds, w
     assert.ok(names.has(expect), `${expect} is in the catalog`);
     for (const name of names.get(expect)) assert.ok(!query.toLowerCase().includes(String(name).toLowerCase()), `"${query}" names ${name}`);
   }
+});
+
+test("U7: a catalog with no reference queries gets a report that says so, with no percentage", async () => {
+  const index = await fakeIndex();
+  const report = renderQualityReport({ index, vectorSet: index.vectorSets[0], outcomes: [], found: 0 });
+  assert.match(report, /^Reference queries: 0\. There are no reference queries to measure; add some to catalog\/reference-queries\.yml\.$/m);
+  assert.doesNotMatch(report, /NaN/);
 });
