@@ -42,3 +42,7 @@ An application writes the events it must publish into an outbox table in the sam
 
 - Adds a relay process to run and monitor.
 - Events arrive after a short delay, not at the moment of the change.
+
+## Alternative to
+
+- [Shared database integration](shared-database-integration.md)
