@@ -32,6 +32,7 @@ This document records what was asked, what was decided, why, and what followed.
 | [22](#entry-docs-design-synthetic-sample-catalog-and-init-catalog-13) | 2026-12-08 | docs(design): synthetic sample catalog and init-catalog (#13) | product | - The `SampleCatalog` is a bundled fixture; `npm run seed` writes it into `catalog/`, and the toolkit's tests read it rather than the live catalog ([ADR 0010](docs/adr/0010-sample-catalog-as-a-bundled-fixture.md)). |
 | [23](#entry-docs-dev-plan-plans-for-the-sample-catalog-and-init-catalog-13) | 2026-12-08 | docs(dev-plan): plans for the sample catalog and init-catalog (#13) | product | - The local acceptance suite reads a frozen baseline of the inherited catalog, `scripts/acceptance/fixtures/approved-catalog/`. Unit tests read the `SampleCatalog`. No test reads the live `catalog/` except to check that it validates. |
 | [24](#entry-feat-synthetic-sample-catalog-and-init-catalog-13) | 2026-12-08 | feat: synthetic sample catalog and init-catalog (#13) | product | - The sample is a bundled fixture that the template's `catalog/` must equal, kept honest by a template-only guard test (ADR 0012, superseding ADR 0010). |
+| [25](#entry-test-acceptance-13-deployed-results-and-2-s-required-in-search-walkthrou) | 2026-12-08 | test(acceptance): #13 deployed results and #2's Required-in-search walkthrough | product | Jamie kept the relevance threshold at 0.55. The search output was "good enough for a human to use", and tuning on six entries with a 0.02 margin would overfit. |
 
 ---
 
@@ -785,3 +786,30 @@ The template has to be public and show a working catalog, but it inherited a thi
 ---
 
 AI-Fingerprint: sha256:d15c56298ffb
+
+---
+
+<a id="entry-test-acceptance-13-deployed-results-and-2-s-required-in-search-walkthrou"></a>
+
+## Entry 25 — 2026-12-08 — test(acceptance): #13 deployed results and #2's Required-in-search walkthrough
+
+*Kind: product. Status: accepted.*
+
+## Context
+
+The first deployed run after #19 merged failed one check, feature #1's B17 and B41. Its no-match question, "can I use a low-code workflow SaaS for our crew rostering approvals", scores 0.589 against the published sample, just above the 0.55 relevance threshold. So search returned three weakly related entries instead of saying nothing matched. The weakest real match among the sample's 12 reference queries scores 0.612. #13's local acceptance could not see this, because feature #1's local tests read the frozen baseline.
+
+## Decision
+
+Jamie kept the relevance threshold at 0.55. The search output was "good enough for a human to use", and tuning on six entries with a 0.02 margin would overfit. The deployed check asks a question the sample has nothing for, which still meets B17's precondition. The behaviour text is unchanged.
+
+## Consequences
+
+- Questions near the sample's topics can surface weak matches at about 0.57–0.59. A future, larger catalog may justify retuning the threshold against its reference queries.
+- #2 is done: a Required entry is published and observed in search.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+---
+
+AI-Fingerprint: sha256:4688ea4154f4
