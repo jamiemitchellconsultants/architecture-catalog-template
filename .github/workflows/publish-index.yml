@@ -1,0 +1,111 @@
+# Index publication (C14, ADR 0004). Every push to the default branch that changes anything the
+# index is built from gets its own release, index-<short commit>, naming its own CatalogRevision.
+# The release carries the index, the search model it was embedded with, the format specification
+# and the search quality report. The build job is never cancelled. Only the promote job runs one
+# at a time, and it never replaces a newer commit's release. A failure fails the run on that
+# commit and leaves the previous release as latest (B13). The release also carries the
+# CatalogSnapshot, built from the index it is released with and checked by the CatalogContract's
+# check before anything is created; a release that cannot carry both files is deleted (ADR 0009).
+
+name: publish-index
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "catalog/**"
+      - "scripts/catalog/**"
+      - "scripts/catalog.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - "docs/semantic-index-format.md"
+      - "schemas/**"
+      - ".github/workflows/publish-index.yml"
+      - ".github/actions/install-gitleaks/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: publish-index-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # The contract check runs once, below, on the snapshot that is released.
+      - name: Validate the catalog
+        run: node scripts/catalog.mjs validate --only rules --without-contract-check --format github
+      - name: Restore the search model
+        uses: actions/cache@v4
+        with:
+          path: .cache/model
+          key: catalog-model-${{ hashFiles('scripts/catalog/embedders/bge-small-en-v1.5-q8.json') }}
+      - name: Fetch the pinned search model and check every file's hash
+        run: node scripts/catalog.mjs model-fetch --dir .cache/model
+      - name: Build the index for this commit
+        run: node scripts/catalog.mjs index --revision "$GITHUB_SHA" --repository "$GITHUB_REPOSITORY" --embedder bge-small-en-v1.5-q8 --model-dir .cache/model --out dist/semantic-index.json
+      - name: Search the new index with the real model
+        run: node --test scripts/catalog/search.model.test.mjs
+        env:
+          CATALOG_MODEL_DIR: .cache/model
+          CATALOG_INDEX: dist/semantic-index.json
+      - name: Measure search quality against the reference queries
+        run: node scripts/catalog.mjs quality --index dist/semantic-index.json --model-dir .cache/model --out dist/quality-report.md
+      - name: Build the catalog snapshot from the index
+        run: node scripts/catalog.mjs snapshot --index dist/semantic-index.json --out dist/catalog-snapshot.json
+      - name: Run the catalog contract check on the snapshot
+        id: contract
+        run: node scripts/catalog.mjs contract-check dist/catalog-snapshot.json --format github
+      - name: Add the format specification
+        run: cp docs/semantic-index-format.md schemas/semantic-index.v1.schema.json dist/
+      - uses: ./.github/actions/install-gitleaks
+      - name: Scan the built files for secrets
+        run: gitleaks dir --redact --no-banner dist
+      # The model files are added after the scan: they are the pinned files from Hugging Face,
+      # checked against their SHA-256 hashes, not text this repository produced.
+      - name: Add the model files
+        run: node scripts/catalog.mjs model-fetch --dir .cache/model --export dist
+      - name: Create the release
+        run: node scripts/catalog.mjs publish create --revision "$GITHUB_SHA" --dir dist --contract-commit "${{ steps.contract.outputs.commit }}"
+      - name: Delete this commit's release if the run did not complete it
+        if: failure() || cancelled()
+        run: node scripts/catalog.mjs publish discard --revision "$GITHUB_SHA"
+
+  promote:
+    name: publish-index-promote
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: publish-index-promote
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Mark this release latest unless a newer one is
+        run: node scripts/catalog.mjs publish promote --revision "$GITHUB_SHA"
+      - name: Keep the ten most recent index releases
+        run: node scripts/catalog.mjs publish prune --keep 10

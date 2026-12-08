@@ -1,0 +1,160 @@
+# What the acceptance tests check
+
+This is a plain-language summary of every executable acceptance test and quality attribute check, one section per feature. The first is for the shared architecture catalog (feature #1, sub-issue #7). It is for the person acting as user to review and approve, instead of reading the test code. The walkthroughs these tests automate, and the results tables, are in [05-acceptance.md](../../docs/features/shared-architecture-catalog/05-acceptance.md).
+
+## How to read this
+
+Each table row is one behaviour or quality attribute. The "Runs" column says where its tests run:
+
+- **Local**: on a laptop, against a temporary copy of the catalog with a fake word-matching search model. It needs no network or sign-in.
+- **Local + model**: the same, but with the real search model. These tests run only when the model has been downloaded.
+- **Deployed**: against the real catalog on GitHub: its main branch, its publication runs and its latest published index. These tests only read, using your own GitHub sign-in.
+
+The "Not checked" column says what the walkthrough covers that the automated test does not.
+
+Every local test starts from a fresh copy of the catalog and adds the sample entries it needs. The samples are listed in Appendix A of 05-acceptance.md: AWS Batch, Plain FTP, Managed file transfer, Hosted status page, Crew roster feed, Scheduled batch ingest and Fail-fast breaker. Nothing a local test does reaches GitHub.
+
+## Outcome 1: reduce the compliance burden on application developers
+
+| Id | Runs | What it checks | Not checked |
+| --- | --- | --- | --- |
+| B1 | Local | The AWS Batch entry shows these at the top of its own file: its id, kind, title, strength, owner, domain and applicability tag. Its "Who to ask", Description, Agent considerations, When to use and When not to use sections follow, in that order, in the same file. | How the file looks in GitHub's web view (see Q7). |
+| B2 | Local | AWS Batch is in no index before it is committed. After it is committed, the index built from that commit holds it as Preferred, and the entry has no approval or status field. | That a real merge on GitHub publishes it (B12, deployed). |
+| B48 | Local | Plain FTP passes the checks with only an id, kind, title, strength, domain and a short Reason. With the title and Reason removed, the check fails and names both missing items. | — |
+| B49 | Local | AWS Batch fails without its Agent considerations section, and fails without its Description. Each failure is named. It still passes with When to use and When not to use removed. | — |
+| B50 | Local | The built index holds AWS Batch's three agent considerations as three separate items, word for word. | — |
+| B51 | Local | The reviewer notice for a pull request adding AWS Batch names the entry and its strength. It tells the reviewer to reject the entry if they judge it too thin, and says this is their judgement, not something validation measures. A pull request adding only Plain FTP gets no such instruction. | That the notice is posted on a real pull request. |
+| B4 | Local | Three wrong values in AWS Batch each fail with the file, the field, the allowed values and the value found: strength "Recommended", category "Database" and workload type "overnight". | — |
+| B5 | Local | A new applicability value added to the vocabulary, and used by AWS Batch in the same change, passes. | — |
+| B6 | Local | Removing the "batch" workload type from the vocabulary while AWS Batch still uses it fails, and the message names the AWS Batch file. | — |
+| B7 | Local | With all seven sample entries added, validation reports 0 errors and 0 warnings, and the generated text is in step. | The secret scan, which needs gitleaks (see Q5). |
+| B8 | Local | A new entry reusing the id "circuit-breaker" fails, naming both files. Renaming the approved Circuit breaker entry's id to "breaker" fails, saying an approved entry's id cannot change. | — |
+| B9 | Local | Deleting the approved Circuit breaker entry fails, saying guidance is withdrawn by changing its strength. | — |
+| B10 | Local | Two broken links each fail, naming the entry and the missing id: Scheduled batch ingest linking to an "aws-lambda" entry that doesn't exist, and AWS Batch naming a "payments" domain that doesn't exist. | — |
+| B11 | **No test** | Nothing: read access is a property of the deployed repository. | Everything. Only the deployed walkthrough, done with a colleague, covers it. |
+| B39 | Local | Once the Integration domain is given an authority and a contact route, the Circuit breaker entry and its search result both show "Integration design authority, through integration-design-authority channel". | — |
+| B45 | Local | These fail: naming a domain that doesn't exist; giving a domain an authority with no contact route; and removing a domain that an entry still uses. Adding a new domain with no authority passes. | — |
+| B46 | Local | Circuit breaker, whose domain has no authority, tells the reader to raise an issue in the catalog's repository. So do its search result and the Integration domain's own search result. | — |
+| B47 | Local | The domain directory has a "Domains with no authority yet" list with an entry count for each domain: Integration 1 and Identity and access 0. Integration rises to 8 once the seven samples are added. | — |
+| B43 | Local | The domain directory is one file listing every domain with its description, and "No authority assigned yet" where none is assigned. It also shows the catalog's own contact route. | — |
+| B44 | Local | An authority last confirmed on 2025-01-15 gives one warning saying more than 180 days have passed, and the check still passes. With no date, there is no warning. | — |
+
+**Deployed (read-only):** for B43 and B47, the domain directory on main lists every domain file on main, under the columns Domain, Description, Authority and Contact route.
+
+## Outcome 2: make preferred choices easy to find and reuse
+
+| Id | Runs | What it checks | Not checked |
+| --- | --- | --- | --- |
+| B12 | Local, Deployed | **Local:** an index built from the samples names the commit it was built from. It holds exactly one record for each of the 8 entries and 2 domains at that commit, and nothing else. **Deployed:** the latest release is named after the commit its index was built from, and that commit is on main. Its records match the entry and domain files at that commit, one for one. | — |
+| B13 | Local, Deployed | **Local, with GitHub simulated:** promoting a commit whose publication failed is refused, and the last good release stays latest. A later good publication then becomes latest. **Deployed:** no failed publication run's commit is the latest release, and the latest release came from a successful run. | A real failed publication on GitHub. Only the walkthrough can show one, if one happens. |
+| B14 | Local + model, Deployed | Searching "stop one slow downstream service from taking my whole app down" puts Circuit breaker in the first five results. | — |
+| B15 | Local, Deployed | The search output starts with the catalog revision and where the index came from: the local file, or the release name when deployed. The first result then shows its title, kind, strength, id, a one-line summary, who to ask, and a GitHub link to the file at exactly that revision. | — |
+| B16 | Local, Deployed | When the index can't be fetched, search says "Could not fetch the latest catalog index", gives the reason and "No results are shown", and never says "No catalog entry matched". **Local:** GitHub is simulated as unreachable. **Deployed:** the network is blocked for that one search. | — |
+| B17 and B41 | Local + model, Deployed | A question the catalog can't answer ("can I use a low-code workflow SaaS for our crew rostering approvals") gets "No catalog entry matched closely enough. Try describing what you need differently". It then lists one to three of the closest domains, each with whom to ask. Locally, it also checks the revision is named. | — |
+| B42 | Local + model, Deployed | "Who decides whether we can use a new identity provider" puts "Domain: Identity and access" in the first five results, with whom to ask. | — |
+| B18 | Local | Narrowed to Preferred and the batch workload type, search returns only AWS Batch. Narrowed to Prohibited, it returns only Plain FTP. Neither search returns any domains. | — |
+| B19 | Local, Deployed | The index passes the published JSON schema, using a standard validator that knows nothing about the catalog. It states a 1.x.x format version and a full commit id, and every field it uses is described in the published format description. Locally, it also checks that the description says a breaking change raises the major version. | That the copy-paste ajv command in the walkthrough works. It is untested. |
+| B20 | Local, Local + model | **Local:** Hosted status page, a SaaS application that no pattern includes, passes validation, is in the index, and comes first when searched for. **With the model:** "status page for customers during an outage" puts it in the first five. | — |
+
+## Outcome 3: improve reliability through reuse of established patterns
+
+| Id | Runs | What it checks | Not checked |
+| --- | --- | --- | --- |
+| B21 | Local | Scheduled batch ingest links to AWS Batch and Managed file transfer as included choices, and to Circuit breaker as a related pattern. In the index, AWS Batch and Managed file transfer each list Scheduled batch ingest as a pattern that includes them. | — |
+| B37 | Local | Plain FTP, which is Prohibited and names no alternative, passes. It is in the index as Prohibited and comes first in a search, with "strength: Prohibited" shown. | — |
+| B38 | Local | Adding Managed file transfer as an alternative to Plain FTP leaves Plain FTP's file unchanged. The index links the two both ways. Plain FTP's search result shows "Recorded alternatives: managed-file-transfer (Preferred)". | — |
+| B23 | Local, Local + model | **Local:** two entries with identical text, one Preferred and one Permitted, are listed Preferred first. **With the model:** Circuit breaker (Preferred) is listed above the near-identical Fail-fast breaker (Permitted). | — |
+| B24 | Local | Lowering Circuit breaker to Discouraged, with a Reason, passes. The next index shows Discouraged, and the file's history still shows it was Preferred. | That the deployed index changes after a real merge. Only the deployed walkthrough covers this. |
+| B59 | Local | Crew roster feed shows both of its sources in full, in the file and in the index: the group repository with its path, revision and Confluence page details, and the AWS web page. Searching both the index and the catalog files for that repository finds only Crew roster feed. | — |
+
+## Outcome 4: quicker structured contributions
+
+These tests check the catalog commands the skills use, and the instructions written in the skill files. They don't run an AI agent with a maintainer. The walkthroughs cover that, and Q9 records the maintainers' judgement.
+
+| Id | Runs | What it checks | Not checked |
+| --- | --- | --- | --- |
+| B25 | Local | Creating a new technology choice and a new pattern from the templates marks each section Required or Optional. An unfinished copy fails the check, listing every section still holding template text, and the owner placeholder too. | — |
+| B26 | Local, Deployed | **Local:** the catalog check runs on every pull request, with no path filter, and has three jobs: validation, secret scan and generated text. Catalog changes need a code owner's approval. Both skills open their pull requests with the same propose command. **Deployed:** all three checks are required on main. | — |
+| B27 | Local | A local validate of a broken entry reports what the pull request's validation job would report. It also has separate headings for generated text and the secret scan. | — |
+| B28 | Local | The authoring skill tells the agent: never invent the strength or domain, ask for them; propose agent considerations and have the maintainer confirm each one; and start from the template. | That an agent actually does this. The walkthrough covers it. |
+| B29 | Local | Checking a draft's addresses passes when they respond and fails when one returns "not found". A draft pull request description lists the entry's sources. The skill says never to cite an address that hasn't been checked. | — |
+| B30 | Local | The authoring skill says to link entries the catalog holds by their file; to name the others only as references and candidate future entries; to record "Alternative to"; and never to change another entry's file. | That an agent actually does this. The walkthrough covers it. |
+| B31 | Local, GitHub simulated | A draft that fails validation pushes nothing and opens no pull request, and an abandoned draft is never pushed. A valid draft is pushed and opens exactly one pull request, which carries the AI-Fingerprint footer. | — |
+| B32 | Local, Local + model | A draft saying what Circuit breaker already says is marked as a "likely duplicate" of it. The skill offers to change the existing entry, keeping its id. | — |
+| B52 | Local | Importing from the sample group repository fetches it at one recorded commit, into a folder outside the catalog, and the folder is deleted afterwards. The import skill says never to contact Confluence or ask for its credential, never to invent strength or domain, and to cite the repository, path and full commit. | That an agent drafts entries from it. The walkthrough covers it. |
+| B53 | Local | A repository that doesn't exist, and a revision that doesn't exist, are each reported, and nothing is fetched. When some of several paths are missing, those are listed as missing and the rest are read. The skill says to tell the maintainer when nothing useful was found. | — |
+| B54 | Local | A page about partner file transfer matches Managed file transfer or Plain FTP as its closest existing entry. The skill says to refer to that entry by id rather than draft a duplicate. | — |
+| B55 | Local | After the group repository's cited page changes, a re-import shows that page as changed and shows the new line. It warns that the entry may hold hand edits, and proposes a change to the same entry, citing the new commit. | — |
+| B56 | Local | When only other pages change, a re-import reports the cited content as unchanged and says no pull request is needed. | — |
+| B57 | Local | An import pull request description says who can read the entries once merged, and records the owner team's confirmation. The reviewer notice says the confirmation is there. Without one, the description says "not recorded", and the notice tells the reviewer to decide whether to approve without it. | — |
+| B58 | Local | The fetch lists what it couldn't read: an image, and a page marked as not converted. The pull request description lists the unreadable content under each draft. The skill says never to make a claim that depends on it. | — |
+
+## Quality attributes
+
+| Id | Runs | What it checks | Not checked |
+| --- | --- | --- | --- |
+| Q1 | Local | Validating a catalog of 1,000 entries finishes in under 5 minutes on this machine, and the validation job on GitHub stops at 5 minutes. | Timing on GitHub's own runners. |
+| Q2 | Deployed | Of the recent publication runs on main, triggered by a merge, at least 95% succeeded within 15 minutes. | — |
+| Q3 | Local + model, Deployed | The quality report states how many reference queries there are, how many find their expected entry in the first five results, and whether the target is in force. The target applies once the catalog holds 30 entries: at least 30 queries, with at least 80% found. Until then, the report must say it is not yet in force. | — |
+| Q4 | Local + model | Searching a 1,000-entry index answers within 3 seconds at the 95th percentile. Each search starts the command afresh, as a developer would. It uses 20 everyday questions and the real model. | The speed of your laptop compared with the stated M3 MacBook Pro. The result is only as good as the machine it runs on. |
+| Q5 | Local, Deployed | **Local:** the two catalog workflows use no stored secret. No GitHub token, AWS key or private key appears in the catalog, the samples or a built index. The catalog has no Confluence setting. If gitleaks is installed, it also finds nothing. **Deployed:** the latest publication's secret scan step succeeded. | Workflow logs and pull request text are not scanned. |
+| Q6 | Local, Deployed | Every record in the index points to a file that exists at the index's commit. Locally, an index with one missing file is refused, naming it. | — |
+| Q7 | Local, Deployed | **Local:** each entry starts with its metadata as plain text and needs no HTML. **Both:** search output has no colour codes, and each result states its strength in words. | How entries look in GitHub's web view. The walkthrough covers that. |
+| Q9 | **No test** | Nothing: this is the maintainers' own judgement. | Everything. It is recorded from the walkthroughs. |
+
+## Running them
+
+```bash
+npm run acceptance -- --model-dir <folder model-fetch filled>
+```
+
+```bash
+npm run acceptance:deployed
+```
+
+The first runs everything marked Local and Local + model. The second runs everything marked Deployed. Fuller instructions are in 05-acceptance.md, under "Executable acceptance tests".
+
+## Feature #54: catalog contract snapshot
+
+This section summarises, in plain language, every executable acceptance test and quality attribute check for the catalog contract snapshot (feature #54, sub-issue #60), for the person acting as user to review and approve. The walkthroughs and results are in [05-acceptance.md](../../docs/features/catalog-contract-snapshot/05-acceptance.md).
+
+- **Local** tests run against a temporary copy of the catalog, with the fake search model. Tests marked **(network)** also fetch the contract's own check, or Pencils Down 1.1.0, from their public GitHub repositories. No local test writes to GitHub; where a step would, GitHub is simulated.
+- **Deployed** tests only read: the latest release, `main` and the workflow runs, with your own gh sign-in.
+
+The local tests add two samples of their own, kept in `fixtures/contract/`: House identity provider (Required, in Identity and access then Integration) and Local user accounts (Prohibited).
+
+| Id | Runs | What it checks | Not checked |
+| --- | --- | --- | --- |
+| B1 | Local, Deployed | **Local:** a release created for a commit is tagged `index-<short commit>` and uploads both `catalog-snapshot.json` and `semantic-index.json`. A release with only the index is refused when it would be marked latest; one with both is marked latest. **Deployed:** the latest release carries both files and is tagged after its index's commit. | A real publication run creating the release (the deployed check reads the one it made). |
+| B2 | Local, Deployed | The snapshot's header is exactly: contract version 1.0.0, the catalog's name, the full 40-character revision, the catalog's contact route and the vocabulary. Entries have only contract fields. There are no vectors. | — |
+| B3 | Local (network), Deployed | Pencils Down 1.1.0's own consult reads the snapshot and reports "consulted", the catalog's name and revision (and, deployed, the release tag), and the entries that apply. Nothing in Pencils Down's scripts names this catalog. **Local** reads a snapshot file; **deployed** reads the latest release through the GitHub API with your token. | Pencils Down's architect phase around the consult, driven by an agent. |
+| B4 | Local | A `hosting` dimension added to the vocabulary appears in the snapshot after `workload-type`, values in file order. | — |
+| B5 | Local, Deployed | The index and the snapshot name the same revision, and every entry's link in the snapshot is its index record's link. Deployed, both also equal the commit the release tag names. | — |
+| B6 | Local (network) | A snapshot broken by hand fails the contract's real check, which names the check's commit and lists `circuit-breaker strength` and `circuit-breaker title`. The publication runs that check after building the snapshot and before the secret scan and the release, and deletes a release it could not complete. **Deployed:** the latest release names the check commit that passed, and passes the check again now. | A real failed publication on GitHub: correct content cannot produce one. |
+| B7 | Local (network) | The pull request check runs validation with the contract check at the pull request's head. The approved catalog passes it, naming the check's commit. When the check reports an error (simulated), validation fails, naming the entry's file, its id and the field. | The real check failing on a real pull request, for the same reason as B6. |
+| B8 | Local (network) | A domain with no concerns, an entry in it, and Plain FTP with no alternative give warnings, including `card-gateway concerns` and `plain-ftp agentConsiderations`, and the check still passes. | — |
+| B9 | Local (network) | The snapshot built from a revision is byte-identical to the one built from that revision's index, and the check names the commit of the check it ran. | The Docker variant. |
+| B10 | Local, Deployed | The format document's "The catalog snapshot" section names `catalog-snapshot.json`, contract 1.0.0, pencils-down and the shared `CatalogRevision`, and the publication attaches that document. | — |
+| B11 | Local (network) | With all seven shared samples, every entry has every field the contract requires and the check reports 0 errors. Neither entry template mentions concerns. | — |
+| B12 | Local | The approved domains pass. `auth` as a concern fails, naming the file, the field, the value and the allowed values. A domain with no concerns passes. | — |
+| B13 | Local (network) | House identity provider's concerns are `identity, access, integration`. An entry whose domain has none has no concerns field, and the check only warns. | — |
+| B14 | Local, Deployed | Identity and access lists identity and access; Integration lists integration. | — |
+| B15 | Local (network), Deployed | 8 entries for the 8 samples, sorted by id, none for a domain. With no entries, the snapshot's entries are an empty list that passes the check. Deployed, one entry per entry file at the release's revision. | — |
+| B16 | Local | AWS Batch maps to kind technology, strength preferred, applicability `workload-type:batch`, and its index record's summary and link. Circuit breaker maps to kind pattern with empty applicability. | — |
+| B17 | Local | One entry at each strength becomes `required`, `preferred`, `permitted`, `discouraged` and `prohibited`. | — |
+| B18 | Local | With an authority given to Identity and access, House identity provider's domain carries its name, authority and contact route. Circuit breaker's domain, which has no authority, carries its name and the catalog's contact route. | — |
+| B19 | Local | Plain FTP's alternative is Managed file transfer. AWS Batch's three agent considerations and Crew roster feed's two sources are exactly as the index gives them. Empty lists are left out. | — |
+| B20 | Local | No status, sunset or relationship field appears in any entry. | — |
+| B21 | Local | Required passes validation. "Mandatory" fails with the list of allowed strengths. | — |
+| B22 | Local | A Required entry without its Description and Agent considerations fails, naming both. The reviewer notice names House identity provider as Required and tells the reviewer to reject a thin entry. | — |
+| B23 | Local, Deployed | The index is format 1.1.0, holds Required, and validates against the v1 schema. The format document says readers tolerate unknown strengths. Deployed, the latest index is 1.1.0 and valid against the schema attached to its release. | — |
+| B24 | Local | Between two entries with identical text, the Required one is listed first. Narrowed to Required, only it is returned. Local user accounts' search result shows `house-identity-provider (Required)` as its alternative. | Ranking with the real search model. |
+| B25 | Local | Both skills say to propose Required only for a stated mandate and to pass it to `propose --mandate-file`. A pull request description quotes the mandate, and one without a mandate has no Mandate section. | That an agent follows the skills. |
+| Q1 | Local, Deployed | Two builds from one revision are byte-identical and hold no timestamp. Deployed, a snapshot rebuilt here from the released revision equals the released file. | — |
+| Q2 | Local (network), Deployed | **Local:** building and checking take under 60 seconds. **Deployed:** in recent publications the snapshot steps took at most 60 seconds; in recent pull request checks the validate step took at most 90 seconds and the job at most 5 minutes. | — |
+| Q3 | Local, Deployed | An index with 1,001 entries, and one over 5 MB, get no snapshot, with a message naming the limit and the size. The published snapshot is within both limits. | — |
+| Q4 | Local, Deployed | Every value in the snapshot is in the index at the same revision, apart from field names, the contract version, lower-case strengths and kinds. The secret scan covers the snapshot before the release. Deployed, the latest publication's scan succeeded before the release was created. | Workflow logs. |
+| Q5 | Local, Deployed | Search reads a 1.0.0 index. Deployed, the 1.1.0 index validates. The toolkit's own tests, run with `npm test`, cover the rest of Q5. | — |
+| Q6 | Local, Deployed | Publication refuses an index and snapshot from one commit with `--revision` of another, sending nothing to GitHub. Deployed, the index, snapshot and tag name one commit. | — |
+
+Run them with `npm run acceptance` and `npm run acceptance:deployed`, as above. This feature's tests need no search model.

@@ -1,0 +1,22 @@
+{
+  "ontologyPath": "docs/ontology.md",
+  "namespaceUri": "https://ontology.example/architecture-catalog#",
+  "sections": {
+    "required": [
+      "Entities",
+      "Relationships",
+      "Business Rules & Invariants"
+    ],
+    "optional": [
+      "External Systems",
+      "Value Objects",
+      "Enums"
+    ]
+  },
+  "allowlist": [],
+  "bannedAliases": [],
+  "ignorePaths": ["catalog/**"],
+  "semanticReview": {
+    "enabled": false
+  }
+}

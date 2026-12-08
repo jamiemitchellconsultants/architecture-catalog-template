@@ -1,0 +1,19 @@
+# The catalog toolkit as a Docker Compose service (C15). Run any subcommand with:
+#   docker compose run --rm catalog validate
+# GH_TOKEN is read from your environment at run time, for subcommands that call GitHub:
+#   GH_TOKEN=$(gh auth token) docker compose run --rm catalog <subcommand>
+services:
+  catalog:
+    build: .
+    image: architecture-catalog-toolkit
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+      - /workspace/node_modules
+      - catalog-cache:/cache
+    environment:
+      CATALOG_CACHE_DIR: /cache
+      GH_TOKEN: ${GH_TOKEN:-}
+
+volumes:
+  catalog-cache:

@@ -1,0 +1,7 @@
+# Default owner for everything in the repository, unless a later, more
+# specific pattern overrides it.
+* @jamiemitchellconsultants
+
+# Catalog content. Its approvers are assigned by an external process and recorded here through a
+# reviewed pull request. Until that process names them, the repository owner reviews catalog changes.
+/catalog/ @jamiemitchellconsultants

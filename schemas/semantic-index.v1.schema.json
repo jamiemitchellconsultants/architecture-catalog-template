@@ -1,0 +1,165 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jamiemitchellconsultants/architecture-catalog/blob/main/schemas/semantic-index.v1.schema.json",
+  "title": "Architecture catalog semantic index, format version 1",
+  "description": "Every approved entry and guidance domain of the architecture catalog at one catalog revision. Described in semantic-index-format.md, published beside this schema.",
+  "type": "object",
+  "required": ["formatVersion", "catalogRevision", "repository", "generatedAt", "catalog", "records", "vectorSets"],
+  "properties": {
+    "formatVersion": { "type": "string", "pattern": "^1\\.[0-9]+\\.[0-9]+$" },
+    "catalogRevision": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "repository": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" },
+    "generatedAt": { "type": "string", "format": "date-time" },
+    "catalog": {
+      "type": "object",
+      "required": ["name", "contactRoute"],
+      "properties": {
+        "name": { "type": "string" },
+        "contactRoute": { "type": "string" },
+        "vocabulary": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["values"],
+            "properties": {
+              "description": { "type": "string" },
+              "values": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        }
+      }
+    },
+    "records": {
+      "type": "array",
+      "items": { "oneOf": [{ "$ref": "#/$defs/entryRecord" }, { "$ref": "#/$defs/domainRecord" }] }
+    },
+    "vectorSets": { "type": "array", "items": { "$ref": "#/$defs/vectorSet" } }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "ids": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+    "nullableText": { "type": ["string", "null"] },
+    "strength": { "enum": ["Required", "Preferred", "Permitted", "Discouraged", "Prohibited"] },
+    "concern": {
+      "enum": ["identity", "storage", "messaging", "scheduling", "integration", "mobile", "access", "scaling", "availability", "backup", "security", "other"]
+    },
+    "domainRef": {
+      "type": "object",
+      "required": ["id", "name", "authority", "contactRoute"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string" },
+        "authority": { "$ref": "#/$defs/nullableText" },
+        "contactRoute": { "$ref": "#/$defs/nullableText" }
+      }
+    },
+    "sourceCitation": {
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "url": { "type": "string" },
+        "repository": { "type": "string" },
+        "path": { "type": "string" },
+        "revision": { "type": "string" },
+        "confluencePageId": { "type": "string" },
+        "confluenceVersion": { "type": ["integer", "string"] }
+      },
+      "anyOf": [{ "required": ["title", "url"] }, { "required": ["repository", "path", "revision"] }]
+    },
+    "entryRecord": {
+      "type": "object",
+      "required": [
+        "type", "key", "id", "kind", "title", "strength", "summary", "path", "link", "domains", "owner",
+        "applicability", "category", "agentConsiderations", "includedChoices", "relatedPatterns",
+        "alternativeTo", "includedBy", "alternatives", "sources"
+      ],
+      "properties": {
+        "type": { "const": "entry" },
+        "key": { "type": "string", "pattern": "^entry:[a-z][a-z0-9-]*$" },
+        "id": { "$ref": "#/$defs/id" },
+        "kind": { "enum": ["ArchitecturePattern", "TechnologyChoice"] },
+        "title": { "type": "string", "minLength": 1 },
+        "strength": { "$ref": "#/$defs/strength" },
+        "summary": { "type": "string" },
+        "path": { "type": "string" },
+        "link": { "type": "string", "format": "uri" },
+        "domains": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/domainRef" } },
+        "owner": { "$ref": "#/$defs/nullableText" },
+        "applicability": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["dimension", "value"],
+            "properties": { "dimension": { "type": "string" }, "value": { "type": "string" } }
+          }
+        },
+        "category": { "enum": ["SaasApplication", "TechnicalTooling", "PlatformService", "SoftwareComponent", null] },
+        "agentConsiderations": { "type": "array", "items": { "type": "string" } },
+        "includedChoices": { "$ref": "#/$defs/ids" },
+        "relatedPatterns": { "$ref": "#/$defs/ids" },
+        "alternativeTo": { "$ref": "#/$defs/ids" },
+        "includedBy": { "$ref": "#/$defs/ids" },
+        "alternatives": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "strength"],
+            "properties": { "id": { "$ref": "#/$defs/id" }, "strength": { "$ref": "#/$defs/strength" } }
+          }
+        },
+        "sources": { "type": "array", "items": { "$ref": "#/$defs/sourceCitation" } }
+      }
+    },
+    "domainRecord": {
+      "type": "object",
+      "required": ["type", "key", "id", "name", "description", "authority", "contactRoute", "lastConfirmed", "entryCount", "path", "link"],
+      "properties": {
+        "type": { "const": "domain" },
+        "key": { "type": "string", "pattern": "^domain:[a-z][a-z0-9-]*$" },
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "authority": { "$ref": "#/$defs/nullableText" },
+        "contactRoute": { "$ref": "#/$defs/nullableText" },
+        "concerns": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/concern" } },
+        "lastConfirmed": { "$ref": "#/$defs/nullableText" },
+        "entryCount": { "type": "integer", "minimum": 0 },
+        "path": { "type": "string" },
+        "link": { "type": "string", "format": "uri" }
+      }
+    },
+    "vectorSet": {
+      "type": "object",
+      "required": ["id", "model", "modelRevision", "modelSha256", "dimensions", "metric", "queryPrefix", "thresholds", "vectors"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "model": { "type": "string" },
+        "modelRevision": { "type": "string" },
+        "modelSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "dimensions": { "type": "integer", "minimum": 1 },
+        "metric": { "const": "cosine" },
+        "queryPrefix": { "type": "string" },
+        "thresholds": {
+          "type": "object",
+          "required": ["relevance", "tieMargin", "duplicate"],
+          "properties": {
+            "relevance": { "type": "number", "minimum": -1, "maximum": 1 },
+            "tieMargin": { "type": "number", "minimum": 0, "maximum": 2 },
+            "duplicate": { "type": "number", "minimum": -1, "maximum": 1 }
+          }
+        },
+        "vectors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["key", "vector"],
+            "properties": {
+              "key": { "type": "string", "pattern": "^(entry|domain):[a-z][a-z0-9-]*$" },
+              "vector": { "type": "string", "pattern": "^[A-Za-z0-9+/]*={0,2}$" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

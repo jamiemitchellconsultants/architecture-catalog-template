@@ -1,0 +1,314 @@
+@prefix : <https://ontology.example/architecture-catalog#> .
+@prefix kit: <https://ontology-kit.dev/schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+: kit:projectName "architecture-catalog" .
+
+:GroupRepository a owl:Class ;
+    rdfs:subClassOf kit:ExternalSystem ;
+    rdfs:label "GroupRepository" ;
+    kit:whatItIs "The Git repository of one import group, outside this one: a set of Confluence pages and spaces, typically everything the organisation has written about one subject such as one application or system, that confluence-ontology-import has imported once." ;
+    rdfs:comment "The catalog's only route to that knowledge. There are many. Each holds the exported pages as Markdown, the group's owner team's reviewed vocabulary and, optionally, a knowledge graph citing those pages. Each stays living after its import and is maintained by pull request, so it may carry hand edits. A maintainer names one, and an agent reads it with the maintainer's own access and proposes catalog entries from the architecture and tooling information it finds. The catalog sets no required layout, runs none of the populating tool's code, and never contacts Confluence." .
+
+:CatalogContract a owl:Class ;
+    rdfs:subClassOf kit:ExternalSystem ;
+    rdfs:label "CatalogContract" ;
+    kit:whatItIs "The provider-neutral catalog contract that Pencils Down owns and publishes, with its own semantic version, a JSON Schema for a CatalogSnapshot, and a contract check run with npx." ;
+    rdfs:comment "The shape this catalog publishes its guidance in so that any tool that conforms to it can consult the catalog without code written for this catalog. The catalog follows it and never extends it with fields of its own; it is versioned separately from Pencils Down itself. The catalog knows nothing about who reads its CatalogSnapshot." .
+
+:CatalogEntry a owl:Class ;
+    rdfs:subClassOf kit:Entity ;
+    rdfs:label "CatalogEntry" ;
+    kit:hasProperty "id" ;
+    kit:hasProperty "title" ;
+    kit:hasProperty "kind" ;
+    kit:hasProperty "strength" ;
+    kit:hasProperty "owner" ;
+    kit:hasProperty "reason" ;
+    kit:hasProperty "description" ;
+    kit:hasProperty "agentConsiderations" ;
+    kit:hasProperty "whenToUse" ;
+    kit:hasProperty "whenNotToUse" ;
+    rdfs:comment "One readable Markdown document in the catalog with validated metadata: either an ArchitecturePattern or a TechnologyChoice. An entry on the default branch is approved." ;
+    kit:invariant "is approved exactly when it is on the default branch, and every addition or change reaches the default branch through a reviewed pull request." ;
+    kit:invariant "has an id that is unique across all entries of both kinds and never changes once merged." ;
+    kit:invariant "belongs to at least one GuidanceDomain listed in the catalog." ;
+    kit:invariant "that is negative needs at least a title, its strength, a GuidanceDomain and a short reason." ;
+    kit:invariant "that is positive needs at least a title, its strength, a GuidanceDomain, a description and at least one agent consideration: an element that an agentic tool working on a developer's behalf can consume. The developer always remains in charge." .
+
+:GuidanceDomain a owl:Class ;
+    rdfs:subClassOf kit:Entity ;
+    rdfs:label "GuidanceDomain" ;
+    kit:hasProperty "id" ;
+    kit:hasProperty "name" ;
+    kit:hasProperty "description" ;
+    kit:hasProperty "authority" ;
+    kit:hasProperty "contactRoute" ;
+    kit:hasProperty "lastConfirmed" ;
+    kit:hasProperty "concerns" ;
+    rdfs:comment "An area of architecture and technology decisions, such as identity and access or integration, with the authority who can answer compliance questions about it and how to reach them, or a visible gap where no authority is assigned yet. The catalog is the first port of call that the organisation organises authority around. The authority is assigned by an external process; the catalog records it, and changes reach it through a reviewed pull request." ;
+    kit:invariant "names at most one authority, and names a contact route whenever it names an authority; a domain with no authority yet is valid and shows the gap." ;
+    kit:invariant "lists only CatalogConcern values among its concerns, which every CatalogEntry belonging to it inherits; a domain with no concerns is valid." .
+
+:ArchitecturePattern a owl:Class ;
+    rdfs:subClassOf kit:Entity ;
+    rdfs:label "ArchitecturePattern" ;
+    kit:hasProperty "problem" ;
+    kit:hasProperty "context" ;
+    kit:hasProperty "solution" ;
+    kit:hasProperty "tradeOffs" ;
+    rdfs:comment "A CatalogEntry describing a reusable approach to an application design problem: the problem, its context, the solution, when to use it and when not to, and its trade-offs. Beyond the minimum its strength sets, every section is optional." .
+
+:TechnologyChoice a owl:Class ;
+    rdfs:subClassOf kit:Entity ;
+    rdfs:label "TechnologyChoice" ;
+    kit:hasProperty "category" ;
+    kit:hasProperty "role" ;
+    rdfs:comment "A CatalogEntry describing one technology, SaaS application or tool and, optionally, its category and the role it is suited to. It stands alone and may be used by any number of architecture patterns." .
+
+:DraftEntry a owl:Class ;
+    rdfs:subClassOf kit:Entity ;
+    rdfs:label "DraftEntry" ;
+    rdfs:comment "A new or changed CatalogEntry proposed in an open pull request and not yet approved. Every ContributionRoute produces one." ;
+    kit:invariant "produced by RepositoryImport or StructuredAuthoring cites the sources it drew on, where they are available, as SourceCitation entries; one produced by RepositoryImport cites the repository, the paths and the revision it read." .
+
+:ApplicabilityVocabulary a owl:Class ;
+    rdfs:subClassOf kit:Entity ;
+    rdfs:label "ApplicabilityVocabulary" ;
+    rdfs:comment "The single catalog file listing each applicability dimension and its allowed values. The compliance team extends it by pull request like any other change." .
+
+:SemanticIndex a owl:Class ;
+    rdfs:subClassOf kit:Entity ;
+    rdfs:label "SemanticIndex" ;
+    rdfs:comment "A static, documented, versioned publication of every approved CatalogEntry and every GuidanceDomain at one CatalogRevision, which supports searching the catalog by meaning without depending on any consumer." ;
+    kit:invariant "is regenerated after merges from approved catalog entries and identifies the source catalog revision." ;
+    kit:invariant "contains every CatalogEntry and GuidanceDomain at its CatalogRevision and nothing else; a failed regeneration never replaces the last published one." ;
+    kit:invariant "is published only together with a CatalogSnapshot at the same CatalogRevision." .
+
+:CatalogSnapshot a owl:Class ;
+    rdfs:subClassOf kit:Entity ;
+    rdfs:label "CatalogSnapshot" ;
+    rdfs:comment "One JSON file holding every approved CatalogEntry at one CatalogRevision in the shape the CatalogContract sets, published beside the SemanticIndex in the same release. It is generated from the same approved content as the index, carries no vectors, and needs no new entry field." ;
+    kit:invariant "contains every CatalogEntry at its CatalogRevision exactly once and nothing else." ;
+    kit:invariant "is published only when it passes the contract check of the CatalogContract version it names; when it fails, neither it nor its SemanticIndex is published, and the last published release stays the latest." .
+
+:CatalogRevision a owl:Class ;
+    rdfs:subClassOf kit:ValueObject ;
+    rdfs:label "CatalogRevision" ;
+    kit:hasProperty "commit" ;
+    rdfs:comment "The default-branch commit that identifies a state of the catalog." .
+
+:SourceCitation a owl:Class ;
+    rdfs:subClassOf kit:ValueObject ;
+    rdfs:label "SourceCitation" ;
+    kit:hasProperty "title" ;
+    kit:hasProperty "url" ;
+    kit:hasProperty "repository" ;
+    kit:hasProperty "path" ;
+    kit:hasProperty "revision" ;
+    kit:hasProperty "confluencePageId" ;
+    kit:hasProperty "confluenceVersion" ;
+    rdfs:comment "A reference to the material an entry drew on: a path in a GroupRepository at a revision, with the original Confluence page id and version where the repository records them, or an external reference with its title and URL." .
+
+:ApplicabilityTag a owl:Class ;
+    rdfs:subClassOf kit:ValueObject ;
+    rdfs:label "ApplicabilityTag" ;
+    kit:hasProperty "dimension" ;
+    kit:hasProperty "value" ;
+    rdfs:comment "A dimension and value pair, drawn from the ApplicabilityVocabulary, stating where an entry's guidance applies." ;
+    kit:invariant "uses only a dimension and value listed in the ApplicabilityVocabulary." .
+
+:SearchResult a owl:Class ;
+    rdfs:subClassOf kit:ValueObject ;
+    rdfs:label "SearchResult" ;
+    kit:hasProperty "id" ;
+    kit:hasProperty "title" ;
+    kit:hasProperty "kind" ;
+    kit:hasProperty "strength" ;
+    kit:hasProperty "summary" ;
+    kit:hasProperty "link" ;
+    kit:hasProperty "authority" ;
+    rdfs:comment "One CatalogEntry or GuidanceDomain returned by a search of a SemanticIndex, with enough to judge it without opening it, the authority to ask about it, and a link to its file at the index's CatalogRevision." .
+
+:GuidanceStrength a owl:Class ;
+    rdfs:subClassOf kit:Enum ;
+    rdfs:label "GuidanceStrength" ;
+    rdfs:comment "How strongly the catalog recommends an entry. Carried by every ArchitecturePattern and TechnologyChoice. A negative entry is one with strength Discouraged or Prohibited (do not use, or use is discouraged); a positive entry is one with strength Required, Preferred or Permitted. Required marks a house mandate: the entry must be used wherever it applies." .
+
+:GuidanceStrength_required a :GuidanceStrength ;
+    rdfs:label "Required" .
+
+:GuidanceStrength_preferred a :GuidanceStrength ;
+    rdfs:label "Preferred" .
+
+:GuidanceStrength_permitted a :GuidanceStrength ;
+    rdfs:label "Permitted" .
+
+:GuidanceStrength_discouraged a :GuidanceStrength ;
+    rdfs:label "Discouraged" .
+
+:GuidanceStrength_prohibited a :GuidanceStrength ;
+    rdfs:label "Prohibited" .
+
+:CatalogConcern a owl:Class ;
+    rdfs:subClassOf kit:Enum ;
+    rdfs:label "CatalogConcern" ;
+    rdfs:comment "Which of an architect's needs an entry answers, from the closed list the CatalogContract sets. A GuidanceDomain lists the concerns its entries answer, and a CatalogEntry inherits the concerns of every domain it belongs to." .
+
+:CatalogConcern_identity a :CatalogConcern ;
+    rdfs:label "identity" .
+
+:CatalogConcern_storage a :CatalogConcern ;
+    rdfs:label "storage" .
+
+:CatalogConcern_messaging a :CatalogConcern ;
+    rdfs:label "messaging" .
+
+:CatalogConcern_scheduling a :CatalogConcern ;
+    rdfs:label "scheduling" .
+
+:CatalogConcern_integration a :CatalogConcern ;
+    rdfs:label "integration" .
+
+:CatalogConcern_mobile a :CatalogConcern ;
+    rdfs:label "mobile" .
+
+:CatalogConcern_access a :CatalogConcern ;
+    rdfs:label "access" .
+
+:CatalogConcern_scaling a :CatalogConcern ;
+    rdfs:label "scaling" .
+
+:CatalogConcern_availability a :CatalogConcern ;
+    rdfs:label "availability" .
+
+:CatalogConcern_backup a :CatalogConcern ;
+    rdfs:label "backup" .
+
+:CatalogConcern_security a :CatalogConcern ;
+    rdfs:label "security" .
+
+:CatalogConcern_other a :CatalogConcern ;
+    rdfs:label "other" .
+
+:TechnologyCategory a owl:Class ;
+    rdfs:subClassOf kit:Enum ;
+    rdfs:label "TechnologyCategory" ;
+    rdfs:comment "What kind of thing a TechnologyChoice is." .
+
+:TechnologyCategory_saasapplication a :TechnologyCategory ;
+    rdfs:label "SaasApplication" .
+
+:TechnologyCategory_technicaltooling a :TechnologyCategory ;
+    rdfs:label "TechnicalTooling" .
+
+:TechnologyCategory_platformservice a :TechnologyCategory ;
+    rdfs:label "PlatformService" .
+
+:TechnologyCategory_softwarecomponent a :TechnologyCategory ;
+    rdfs:label "SoftwareComponent" .
+
+:ContributionRoute a owl:Class ;
+    rdfs:subClassOf kit:Enum ;
+    rdfs:label "ContributionRoute" ;
+    rdfs:comment "How a DraftEntry was produced. All routes share one validation and review path." .
+
+:ContributionRoute_directauthoring a :ContributionRoute ;
+    rdfs:label "DirectAuthoring" .
+
+:ContributionRoute_repositoryimport a :ContributionRoute ;
+    rdfs:label "RepositoryImport" .
+
+:ContributionRoute_structuredauthoring a :ContributionRoute ;
+    rdfs:label "StructuredAuthoring" .
+
+:includesChoice a owl:ObjectProperty ;
+    rdfs:domain :ArchitecturePattern ;
+    rdfs:range :TechnologyChoice ;
+    rdfs:label "includesChoice" ;
+    kit:cardinality "0..many → 0..many" .
+
+:relatesTo a owl:ObjectProperty ;
+    rdfs:domain :ArchitecturePattern ;
+    rdfs:range :ArchitecturePattern ;
+    rdfs:label "relatesTo" ;
+    kit:cardinality "0..many → 0..many" .
+
+:isAlternativeTo a owl:ObjectProperty ;
+    rdfs:domain :CatalogEntry ;
+    rdfs:range :CatalogEntry ;
+    rdfs:label "isAlternativeTo" ;
+    kit:cardinality "0..many → 0..many" .
+
+:belongsToDomain a owl:ObjectProperty ;
+    rdfs:domain :CatalogEntry ;
+    rdfs:range :GuidanceDomain ;
+    rdfs:label "belongsToDomain" ;
+    kit:cardinality "0..many → 1..many" .
+
+:hasApplicabilityTag a owl:ObjectProperty ;
+    rdfs:domain :CatalogEntry ;
+    rdfs:range :ApplicabilityTag ;
+    rdfs:label "hasApplicabilityTag" ;
+    kit:cardinality "1 → 0..many" .
+
+:citesSource a owl:ObjectProperty ;
+    rdfs:domain :CatalogEntry ;
+    rdfs:range :SourceCitation ;
+    rdfs:label "citesSource" ;
+    kit:cardinality "1 → 0..many" .
+
+:definesTag a owl:ObjectProperty ;
+    rdfs:domain :ApplicabilityVocabulary ;
+    rdfs:range :ApplicabilityTag ;
+    rdfs:label "definesTag" ;
+    kit:cardinality "1 → 1..many" .
+
+:proposesChangeTo a owl:ObjectProperty ;
+    rdfs:domain :DraftEntry ;
+    rdfs:range :CatalogEntry ;
+    rdfs:label "proposesChangeTo" ;
+    kit:cardinality "0..many → 0..1" .
+
+:indexesEntry a owl:ObjectProperty ;
+    rdfs:domain :SemanticIndex ;
+    rdfs:range :CatalogEntry ;
+    rdfs:label "indexesEntry" ;
+    kit:cardinality "1 → 0..many" .
+
+:indexesDomain a owl:ObjectProperty ;
+    rdfs:domain :SemanticIndex ;
+    rdfs:range :GuidanceDomain ;
+    rdfs:label "indexesDomain" ;
+    kit:cardinality "1 → 0..many" .
+
+:reflectsRevision a owl:ObjectProperty ;
+    rdfs:domain :SemanticIndex ;
+    rdfs:range :CatalogRevision ;
+    rdfs:label "reflectsRevision" ;
+    kit:cardinality "1 → 1" .
+
+:snapshotsEntry a owl:ObjectProperty ;
+    rdfs:domain :CatalogSnapshot ;
+    rdfs:range :CatalogEntry ;
+    rdfs:label "snapshotsEntry" ;
+    kit:cardinality "1 → 0..many" .
+
+:snapshotsRevision a owl:ObjectProperty ;
+    rdfs:domain :CatalogSnapshot ;
+    rdfs:range :CatalogRevision ;
+    rdfs:label "snapshotsRevision" ;
+    kit:cardinality "1 → 1" .
+
+:meetsContract a owl:ObjectProperty ;
+    rdfs:domain :CatalogSnapshot ;
+    rdfs:range :CatalogContract ;
+    rdfs:label "meetsContract" ;
+    kit:cardinality "0..many → 1" .
+
+:publishedWith a owl:ObjectProperty ;
+    rdfs:domain :CatalogSnapshot ;
+    rdfs:range :SemanticIndex ;
+    rdfs:label "publishedWith" ;
+    kit:cardinality "1 → 1" .

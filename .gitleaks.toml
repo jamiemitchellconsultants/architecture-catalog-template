@@ -1,0 +1,14 @@
+# Gitleaks settings for catalog-secret-scan (Q5). gitleaks reads this file from the repository root.
+# It keeps every default rule and allows only one known false positive: the model pin files in
+# scripts/catalog/embedders/ record each public model file's SHA-256 under its file name, and names
+# such as "tokenizer.json" make the generic-api-key rule read the hash as a key. Only a whole line
+# of exactly that shape, a JSON key ending ".json" whose value is 64 lowercase hex digits, is
+# allowed; anything else on such a line, or in those files, is still reported.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Model pin file lines: SHA-256 hashes of public model files, not secrets"
+regexTarget = "line"
+regexes = ['''^\s*"[A-Za-z0-9_./-]+\.json":\s*"[0-9a-f]{64}",?\s*$''']

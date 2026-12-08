@@ -1,0 +1,9 @@
+# The ApplicabilityVocabulary: every dimension and value an entry's applicability tags may use (B4).
+# The compliance team and maintainers extend it by pull request. These seed values are illustrative
+# (U6).
+dimensions:
+  workload-type:
+    description: The kind of workload the guidance applies to.
+    values:
+      - online
+      - batch

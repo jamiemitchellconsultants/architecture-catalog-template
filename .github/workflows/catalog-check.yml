@@ -1,0 +1,104 @@
+# The catalog's pull request check (C13). catalog-validation, catalog-secret-scan and
+# catalog-generated-text are required checks; with code-owner review a pull request cannot merge
+# without them (B26). They run on every pull request, with no path filter, because a required
+# check that does not run blocks the merge. catalog-reviewer-notice is not required: it posts the
+# reviewer instructions for positive entries (B51) and the publication statement for entries drawn
+# from a group repository (B57), and has nothing to fail on. It runs again when the description is
+# edited, so the notice shows whether the description records the owner team's confirmation. The
+# description is text a person wrote, so it reaches the script only through an environment variable.
+
+name: catalog-check
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  catalog-validation:
+    name: catalog-validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # The rules check the merged result the checkout holds. The contract check builds the
+      # CatalogSnapshot at the pull request's head commit, the merge commit's second parent, which
+      # fetch-depth 0 already has (B7, ADR 0009).
+      - name: Validate the catalog against the pull request's base, and run the contract check
+        run: node scripts/catalog.mjs validate --only rules --format github --base "${{ github.event.pull_request.base.sha }}" --revision "${{ github.event.pull_request.head.sha }}"
+
+  catalog-secret-scan:
+    name: catalog-secret-scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/install-gitleaks
+      - name: Scan the pull request's commits for secrets
+        run: gitleaks git --redact --no-banner --log-opts="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}" .
+
+  catalog-generated-text:
+    name: catalog-generated-text
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Check the generated text is in step with the catalog
+        run: node scripts/catalog.mjs build --check
+
+  catalog-reviewer-notice:
+    name: catalog-reviewer-notice
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Post or update the reviewer notice
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pull-request-body.md"
+          node scripts/catalog.mjs notice --base "${{ github.event.pull_request.base.sha }}" --pr "${{ github.event.pull_request.number }}" --body-file "$RUNNER_TEMP/pull-request-body.md"
+
+  catalog-toolkit-tests:
+    name: catalog-toolkit-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+        env:
+          CATALOG_CONTRACT_NETWORK: "1"

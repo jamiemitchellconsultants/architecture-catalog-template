@@ -1,0 +1,18 @@
+# The reference query set (Q3). Each query is written the way a developer would ask it, never with
+# the expected record's title or id, and names the record that should be among the first five
+# results: entry:<id> or domain:<id>. Publication measures the set against every new index and
+# attaches the quality report to the release. Q3 needs at least 30 queries: add some with each
+# entry or domain you add.
+queries:
+  - query: stop one slow downstream service from taking my whole app down
+    expect: entry:circuit-breaker
+  - query: keep my app working when a partner's API keeps timing out
+    expect: entry:circuit-breaker
+  - query: fail fast instead of waiting on a broken dependency
+    expect: entry:circuit-breaker
+  - query: who decides whether we can use a new identity provider
+    expect: domain:identity-and-access
+  - query: who can approve a new single sign-on provider
+    expect: domain:identity-and-access
+  - query: who owns decisions about APIs and messaging between applications
+    expect: domain:integration
