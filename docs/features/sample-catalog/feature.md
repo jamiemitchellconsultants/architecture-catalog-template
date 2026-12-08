@@ -597,6 +597,9 @@ the walkthrough's known expected results in place of a person, and only misses w
   0 failed).
 - **Pushback found and answered:** the build's own B13 unit test could never fail (a nested
   `node --test` inherited `NODE_TEST_CONTEXT`). Raised to dev-build on #13 and fixed in 4712edb.
+- **By hand:** James Mitchell approved the tests from
+  [their plain-language summary](../../../scripts/acceptance/README.md#feature-13-sample-catalog-and-init-catalog)
+  and did the Q4 inspection on 2026-12-08.
 - **Deployed:** not yet run; it runs once #19 has merged and the template has published the sample.
   Before the merge, the seven deployed checks fail against the inherited catalog, as expected, and
   every existing deployed check passes.
@@ -628,4 +631,4 @@ the walkthrough's known expected results in place of a person, and only misses w
 | Q1 | Automated | Pass | Not applicable: local only | — |
 | Q2 | Automated | Pass | Not applicable: local only | — |
 | Q3 | Automated | Pass | Not applicable: local only | — |
-| Q4 | Pending: inspection by James Mitchell | — | — | — |
+| Q4 | Pass: inspected by James Mitchell, 2026-12-08 | — | Not applicable: the fixture is the same | — |
