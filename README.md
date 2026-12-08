@@ -35,7 +35,15 @@ This repository uses Pencils Down. See [AGENTS.md](AGENTS.md) for the feature li
    when it refuses. Commit the result on a branch and open a pull request.
 3. Then protect `main` (`node scripts/catalog.mjs required-checks --apply`, or the branch
    settings), so every change is reviewed.
-4. Point a pencils-down repository's `.pencils-down/catalog.json` at your catalog's releases.
+4. Point a pencils-down repository's `.pencils-down/catalog.json` at your catalog's releases
+   (Pencils Down 1.1.0 or later):
+
+   ```json
+   { "source": { "githubRelease": { "repo": "<owner>/<your catalog>", "asset": "catalog-snapshot.json" } } }
+   ```
+
+   A private catalog also needs `"token": { "command": ["gh", "auth", "token"] }`, a command
+   whose output can read the catalog's repository. Never put a token itself in the file.
 
 ## See it with sample data
 

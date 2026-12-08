@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { entryMarkdown, POSITIVE_SECTIONS, tempDir, writeFiles } from "./catalog/test-support.mjs";
 import { ALREADY_INITIALISED, EMPTY_NARRATIVE, initCatalog, rewriteCodeOwners, SAMPLE_RELEASE_NOTE, templateHistory, templateOnlyTests, USAGE } from "./init-catalog.mjs";
 import { TEMPLATE_MARKER } from "./template-state.mjs";
-import { nestedTestEnv, scratchCopy, treeSnapshot } from "./template-test-support.mjs";
+import { nestedTestEnv, pencilsDownExample, scratchCopy, treeSnapshot } from "./template-test-support.mjs";
 
 const ARGS = ["--name", "Acme catalog", "--contact-route", "Raise an issue in acme/catalog", "--steward", "acme-architects"];
 
@@ -146,6 +146,7 @@ test("B32: the README, the AGENTS.md line and the narrative title name the new c
   assert.doesNotMatch(read(root, "README.md"), /^## (Start a catalog from this template|See it with sample data)$/m);
   assert.doesNotMatch(read(root, "README.md"), /npm run (init-catalog|seed)/, "no command that now refuses");
   assert.match(read(root, "README.md"), /^## Next steps$/m);
+  assert.deepEqual(pencilsDownExample(read(root, "README.md")), pencilsDownExample(read(scratchCopy(), "README.md")), "the same example as the template's README");
   assert.match(read(root, "AGENTS.md"), /^Acme catalog: an architecture catalog made from architecture-catalog-template\.$/m);
   assert.doesNotMatch(read(root, "AGENTS.md"), /^architecture-catalog-template: a GitHub template/m);
   assert.equal(JSON.parse(read(root, ".project-narrative.json")).title, "Acme catalog — Project Narrative");

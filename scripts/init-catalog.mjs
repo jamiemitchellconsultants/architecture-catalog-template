@@ -133,7 +133,7 @@ export function rewriteCodeOwners(text, stewards) {
 const TEMPLATE_SECTIONS = ["Start a catalog from this template", "See it with sample data"];
 
 /** What a copy still has to do once it is initialised, in place of the template's own steps. */
-const NEXT_STEPS = "## Next steps\n\n1. Commit the result of `init-catalog` on a branch and open a pull request.\n2. Protect `main` (`node scripts/catalog.mjs required-checks --apply`, or the branch\n   settings), so every change is reviewed.\n3. Point a pencils-down repository's `.pencils-down/catalog.json` at your catalog's releases.\n\n";
+const NEXT_STEPS = "## Next steps\n\n1. Commit the result of `init-catalog` on a branch and open a pull request.\n2. Protect `main` (`node scripts/catalog.mjs required-checks --apply`, or the branch\n   settings), so every change is reviewed.\n3. Point a pencils-down repository's `.pencils-down/catalog.json` at your catalog's releases\n   (Pencils Down 1.1.0 or later):\n\n   ```json\n   { \"source\": { \"githubRelease\": { \"repo\": \"<owner>/<your catalog>\", \"asset\": \"catalog-snapshot.json\" } } }\n   ```\n\n   A private catalog also needs `\"token\": { \"command\": [\"gh\", \"auth\", \"token\"] }`, a command\n   whose output can read the catalog's repository. Never put a token itself in the file.\n\n";
 
 /**
  * @param {string} text  The template's README.
