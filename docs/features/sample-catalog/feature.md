@@ -168,6 +168,11 @@ repository made from this template with "Use this template". Its history paths a
   full usage, and changes no file.
 - **B17 (P2).** Given an initialised copy, when the owner runs `npm run acceptance:deployed`, then it
   says there are no deployed acceptance tests in this catalog and exits 0.
+- **B32 (P1).** Given a fresh copy, when `init-catalog` runs, then the README's title and
+  introduction, the AGENTS.md "What this repository is" line and the narrative title name the
+  catalog by the given `--name` and say it was made from architecture-catalog-template, and no
+  longer describe the copy as the template; the semantic index schema's `$id` and the ontology
+  namespace are left as they are, because they name the toolkit.
 - **B26 (P2).** Given a copy that published releases while the team tried the sample out, when
   `init-catalog` finishes, then it says those releases hold sample content, that the first
   publication after the change becomes the latest release, and gives the one `gh` command that
@@ -260,8 +265,8 @@ feature adds a fixture, three small modules, two commands and changes to five ex
 | **Names list** `test/fixtures/real-organisations.txt` | One real organisation per line, `#` comments allowed, modelled on the demo's `scenario/real-airlines.txt`. | B7 |
 | **Template state** `scripts/template-state.mjs` | Shared facts: `TEMPLATE_REPOSITORY`, the history paths, `sampleIds()` (ids of every entry and domain in the fixture), `isInitialised(root)` (`scripts/template.test.mjs` is absent), `isTemplateRepository(root, env)` (`GITHUB_REPOSITORY` when set, else the `origin` remote), and `originRepository(root)`. | B6, B7, B15, B25, B27, B28, B29, B30 |
 | **Seed command** `scripts/seed.mjs`, `npm run seed` | `seedCatalog({ root }) -> { written, kept }`. Refuses in an initialised copy. Otherwise writes every fixture file over `catalog/`, leaves files whose ids are not sample ids, then runs the catalog build so generated text is in step. | B29, B28, Q1, Q2 |
-| **Initialiser** `scripts/init-catalog.mjs`, `npm run init-catalog` | `initCatalog(argv, { root }) -> { name, contactRoute, stewards, removed, kept }`; exports `templateHistory` and `templateOnlyTests`. Parses and checks arguments, plans every change in memory, validates the catalog as it would be, and only then writes: `catalog.yml`, an empty `reference-queries.yml`, removal of sample ids, `CODEOWNERS`, the empty narrative, removal of template-only paths, the copy's identity lines, then the catalog build. Prints the sample-release note. | B9–B13, B15, B16, B23, B24, B26, Q1, Q2 |
-| **Guard test** `scripts/template.test.mjs` | Template-only. Outside the template repository each test skips with its reason. In it: `catalog/` equals the seed's output (run on a scratch copy), no kept file names a listed organisation, the fixture README states it is invented. | B6, B7, B8, B25, Q3 |
+| **Initialiser** `scripts/init-catalog.mjs`, `npm run init-catalog` | `initCatalog(argv, { root }) -> { name, contactRoute, stewards, removed, kept }`; exports `templateHistory` and `templateOnlyTests`. Parses and checks arguments, plans every change in memory, validates the catalog as it would be, and only then writes: `catalog.yml`, an empty `reference-queries.yml`, removal of sample ids, `CODEOWNERS`, the empty narrative, removal of template-only paths, the copy's identity lines, then the catalog build. Prints the sample-release note. | B9–B13, B15, B16, B23, B24, B26, B32, Q1, Q2 |
+| **Guard test** `scripts/template.test.mjs` | Template-only. Outside the template repository each test skips with its reason. In it: `catalog/` holds exactly what seeding an empty catalog produces, compared both ways, so an edited file, a missing file and an added entry each fail it (the seed is run on a scratch tree whose `catalog/` holds only the non-sample defaults: `templates/`, `search.yml`, `domains/README.md`); no kept file names a listed organisation; the fixture README states it is invented. | B6, B7, B8, B25, Q3 |
 | **Test source switch** `scripts/acceptance/support.mjs`, `scripts/catalog/catalog-content.test.mjs` | `approvedCatalogFiles()` reads the fixture, not `catalog/`. The content test keeps only "the repository's own catalog validates"; its seed assertions move to `seed.test.mjs` against the fixture. Any other test found reading the live `catalog/` for content switches the same way. | B13, B21 |
 | **Deployed layer** `scripts/acceptance/run.mjs`, `support.mjs` | `DEPLOYED_REPOSITORY` defaults to `originRepository()`. With no deployed files, the deployed run says so and exits 0. | B17, B27 |
 | **Publication note** `scripts/catalog/publish.mjs`, the publish command | `releaseBody` takes the number of sample entries in the released catalog and adds one line when it is above zero. | B30 |
@@ -316,10 +321,9 @@ build; neither talks to GitHub.
   commands, with nothing new to write or keep in step.
 - **"In the template" is the repository's identity**, from `GITHUB_REPOSITORY` in CI and the
   `origin` remote locally, so a copy's CI skips the guard without any setting.
-- **`init-catalog` also rewrites the copy's identity lines**: the README title and introduction,
-  the AGENTS.md "What this repository is" line and the narrative title, so a copy stops describing
-  itself as the template. The schema `$id` and ontology namespace stay the template's: they name
-  the toolkit.
+- **The guard compares both ways against seeding an empty catalog**, because `seed` keeps
+  non-sample entries (B29), so checking only whether seeding changes anything would miss an added
+  entry.
 - **The empty narrative is a constant**, matching what compiling no fragments produces, so
   `init-catalog` needs no network (Q2).
 
@@ -332,7 +336,7 @@ build; neither talks to GitHub.
 | B3 | Sample fixture (three or more domains with authorities); existing who-to-ask |
 | B4 | Sample fixture vocabulary; existing search filters |
 | B5 | Sample fixture `reference-queries.yml`; existing quality measure |
-| B6 | Guard test; Seed command on a scratch copy |
+| B6 | Guard test (both-ways comparison against seeding an empty catalog); Seed command |
 | B7 | Guard test; Names list; Template state history paths |
 | B8 | Guard test; Sample fixture README |
 | B9 | Initialiser; Empty query set |
@@ -350,6 +354,7 @@ build; neither talks to GitHub.
 | B24 | Initialiser (validate before writing) |
 | B25 | Guard test; Template state `isTemplateRepository` |
 | B26 | Initialiser (closing note) |
+| B32 | Initialiser (identity lines) |
 | B27 | Deployed layer; Template state `originRepository` |
 | B28 | Seed command; Template state `isInitialised` |
 | B29 | Seed command; Template state `sampleIds` |

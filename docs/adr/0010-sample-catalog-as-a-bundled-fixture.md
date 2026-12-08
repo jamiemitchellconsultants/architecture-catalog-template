@@ -18,7 +18,8 @@ guard test.
 ## Decision
 
 The `SampleCatalog` lives in `test/fixtures/sample-catalog/`. `npm run seed` writes it into
-`catalog/`, and in the template `catalog/` must equal the seed's output (guard test, B6). The
+`catalog/`, and in the template `catalog/` must hold exactly what seeding an empty catalog
+produces, compared both ways so an added entry fails as surely as an edited one (guard test, B6). The
 toolkit's tests and local acceptance read the fixture; the only test of the live `catalog/` is that
 it validates.
 
