@@ -26,13 +26,14 @@ export function scratchTree() {
 
 /**
  * @param {string} root
- * @returns {Record<string, string>} Every file under root except .git/, path with forward slashes → text.
+ * @returns {Record<string, string>} Every file under root except .git/ and node_modules/, path with
+ *   forward slashes → text. node_modules is left out because scratchCopy links it.
  */
 export function treeSnapshot(root) {
   const files = {};
   const walk = (folder) => {
     for (const name of readdirSync(folder).sort()) {
-      if (name === ".git") continue;
+      if (name === ".git" || name === "node_modules") continue;
       const path = join(folder, name);
       if (statSync(path).isDirectory()) walk(path);
       else files[relative(root, path).split(sep).join("/")] = readFileSync(path, "utf8");

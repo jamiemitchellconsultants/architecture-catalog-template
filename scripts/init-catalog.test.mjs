@@ -6,12 +6,18 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { entryMarkdown, POSITIVE_SECTIONS, writeFiles } from "./catalog/test-support.mjs";
+import { entryMarkdown, POSITIVE_SECTIONS, tempDir, writeFiles } from "./catalog/test-support.mjs";
 import { ALREADY_INITIALISED, EMPTY_NARRATIVE, initCatalog, rewriteCodeOwners, SAMPLE_RELEASE_NOTE, templateHistory, templateOnlyTests, USAGE } from "./init-catalog.mjs";
 import { TEMPLATE_MARKER } from "./template-state.mjs";
 import { scratchCopy, treeSnapshot } from "./template-test-support.mjs";
 
 const ARGS = ["--name", "Acme catalog", "--contact-route", "Raise an issue in acme/catalog", "--steward", "acme-architects"];
+
+test("treeSnapshot leaves out .git and node_modules, so a scratch copy's snapshot holds only its own files", () => {
+  const root = tempDir("snapshot-");
+  writeFiles(root, { "a.md": "a", ".git/HEAD": "ref", "node_modules/pkg/index.js": "x" });
+  assert.deepEqual(Object.keys(treeSnapshot(root)), ["a.md"]);
+});
 
 async function refuses(root, argv, pattern) {
   const before = treeSnapshot(root);
