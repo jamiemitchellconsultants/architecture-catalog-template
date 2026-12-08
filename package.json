@@ -11,7 +11,8 @@
     "test": "node --test \"scripts/**/*.test.mjs\"",
     "acceptance": "node scripts/acceptance/run.mjs local",
     "acceptance:deployed": "node scripts/acceptance/run.mjs deployed",
-    "catalog": "node scripts/catalog.mjs"
+    "catalog": "node scripts/catalog.mjs",
+    "seed": "node scripts/seed.mjs"
   },
   "dependencies": {
     "@huggingface/transformers": "4.3.2",
