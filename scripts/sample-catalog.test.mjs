@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
-import { STRENGTHS } from "./catalog/model.mjs";
+import { findSection } from "./catalog/markdown.mjs";
+import { deriveRelationships, isNegative, STRENGTHS } from "./catalog/model.mjs";
 import { readQueries } from "./catalog/quality.mjs";
 import { catalogFrom } from "./catalog/test-support.mjs";
 import { validateCatalog } from "./catalog/validate.mjs";
@@ -27,6 +28,14 @@ test("B1: the SampleCatalog has an entry at every strength, and both patterns an
   const kinds = new Set(catalog.entries.map((entry) => entry.kind));
   assert.ok(kinds.has("ArchitecturePattern"));
   assert.ok(kinds.has("TechnologyChoice"));
+});
+
+test("B1: every entry follows the contract in full: it has agent considerations, and a Discouraged or Prohibited entry names an alternative", () => {
+  const relationships = deriveRelationships(catalog);
+  for (const entry of catalog.entries) {
+    assert.ok(findSection(entry.doc, "Agent considerations")?.items.length > 0, `${entry.id} has agent considerations`);
+    if (isNegative(frontmatter(entry).strength)) assert.ok(relationships.get(entry.id).alternatives.length > 0, `${entry.id} names an alternative`);
+  }
 });
 
 test("B3: at least three domains, each with an invented authority and contact route", () => {

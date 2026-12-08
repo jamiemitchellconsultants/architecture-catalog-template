@@ -45,12 +45,14 @@ const isDeployed = (name) => name === "deployed.acceptance.mjs" || name.endsWith
 /**
  * Works out which test files and environment one run needs.
  * @param {string[]} argv  The arguments after the script's name.
- * @param {Record<string, string|undefined>} env  The environment to start from.
+ * @param {Record<string, string|undefined>} inherited  The environment to start from.
  * @returns {{files: string[], env: Record<string, string|undefined>}} The test files, and the
- *   environment to run them in.
+ *   environment to run them in. NODE_TEST_CONTEXT is always left out: inherited from an enclosing
+ *   node --test, it makes the nested run report to that parent and exit 0 whatever fails.
  * @throws {Error} When the environment is neither local nor deployed, or an option is unknown.
  */
-export function plan(argv, env = process.env) {
+export function plan(argv, inherited = process.env) {
+  const env = { ...inherited, NODE_TEST_CONTEXT: undefined };
   const { values, positionals } = parseArgs({
     args: argv,
     options: { "model-dir": { type: "string" }, repository: { type: "string" } },

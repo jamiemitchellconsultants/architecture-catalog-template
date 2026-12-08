@@ -81,3 +81,17 @@ export function nestedTestEnv(extra = {}) {
   delete env.NODE_TEST_CONTEXT;
   return env;
 }
+
+/**
+ * The example `.pencils-down/catalog.json` a README gives, and whether it says what a private catalog adds.
+ * @param {string} readme  A README's text.
+ * @returns {{config: object, mentionsToken: boolean}} The first JSON block after the first mention of
+ *   `.pencils-down/catalog.json`, parsed; and whether the README names a `token` for a private catalog.
+ * @throws {Error} When the README has no such block, or the block is not JSON.
+ */
+export function pencilsDownExample(readme) {
+  const at = readme.indexOf(".pencils-down/catalog.json");
+  const block = at === -1 ? null : readme.slice(at).match(/```json\n([\s\S]*?)\n\s*```/);
+  if (!block) throw new Error("the README gives no .pencils-down/catalog.json example");
+  return { config: JSON.parse(block[1]), mentionsToken: /private catalog[^\n]*`"token"/.test(readme.replace(/\n\s*/g, " ")) };
+}

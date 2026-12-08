@@ -67,8 +67,8 @@ function parseArguments(argv) {
     else if (option === "--contact-route") contactRoute = value.trim();
     else {
       const login = value.trim().replace(/^@/, "");
-      if (LOGIN.test(login)) stewards.push(login);
-      else problems.push(`"${value}" is not a GitHub login or org/team`);
+      if (!LOGIN.test(login)) problems.push(`"${value}" is not a GitHub login or org/team`);
+      else if (!stewards.some((known) => known.toLowerCase() === login.toLowerCase())) stewards.push(login);
     }
   }
   if (!name) problems.push("--name is required");
@@ -99,6 +99,8 @@ function plannedCatalog(root, { name, contactRoute }) {
     files[path] = source.read(path);
   }
   const settings = parseDocument(files["catalog/catalog.yml"] ?? "");
+  const opening = settings.contents?.items?.[0]?.key;
+  if (opening?.commentBefore) opening.commentBefore = opening.commentBefore.replace(/\s*This is the SampleCatalog:[\s\S]*?\.(?=\s*$)/, "");
   settings.set("name", name);
   settings.set("contactRoute", contactRoute);
   files["catalog/catalog.yml"] = String(settings);
@@ -107,21 +109,45 @@ function plannedCatalog(root, { name, contactRoute }) {
   return { files, removed, kept };
 }
 
+// Indent, a pattern of escaped or non-space characters, its owners, then an optional trailing comment.
+const CODEOWNERS_RULE = /^(\s*)((?:\\.|[^\s\\])+)((?:\s+[^\s#]+)*)(\s+#.*)?\s*$/;
+
 /**
  * @param {string} text  CODEOWNERS.
- * @param {string[]} stewards  Logins or org/team, without @.
- * @returns {string} Every rule line's owners replaced by the stewards; comments and blank lines kept (B10).
+ * @param {string[]} stewards  Logins or org/team, without @; a login named twice, in any case, is written once.
+ * @returns {string} Every rule line's owners replaced by the stewards, keeping its pattern (escaped spaces included)
+ *   and any trailing comment; comment lines, blank lines, ownerless rules and lines it cannot parse are kept as they are (B10).
  */
 export function rewriteCodeOwners(text, stewards) {
-  const owners = stewards.map((login) => `@${login}`).join(" ");
-  return text.split("\n").map((line) => (!line.trim() || line.trimStart().startsWith("#") ? line : `${line.trim().split(/\s+/)[0]} ${owners}`)).join("\n");
+  const unique = stewards.filter((login, at) => stewards.findIndex((other) => other.toLowerCase() === login.toLowerCase()) === at);
+  const owners = unique.map((login) => `@${login}`).join(" ");
+  return text.split("\n").map((line) => {
+    if (line.trimStart().startsWith("#")) return line;
+    const rule = line.match(CODEOWNERS_RULE);
+    if (!rule || !rule[3]) return line;
+    return `${rule[1]}${rule[2]} ${owners}${rule[4] ?? ""}`;
+  }).join("\n");
 }
 
-/** Replaces everything before the README's first "## " heading (all of it when there is none). */
+/** The README sections that describe the template and its sample, whose commands refuse once a copy is initialised. */
+const TEMPLATE_SECTIONS = ["Start a catalog from this template", "See it with sample data"];
+
+/** What a copy still has to do once it is initialised, in place of the template's own steps. */
+const NEXT_STEPS = "## Next steps\n\n1. Commit the result of `init-catalog` on a branch and open a pull request.\n2. Protect `main` (`node scripts/catalog.mjs required-checks --apply`, or the branch\n   settings), so every change is reviewed.\n3. Point a pencils-down repository's `.pencils-down/catalog.json` at your catalog's releases\n   (Pencils Down 1.1.0 or later):\n\n   ```json\n   { \"source\": { \"githubRelease\": { \"repo\": \"<owner>/<your catalog>\", \"asset\": \"catalog-snapshot.json\" } } }\n   ```\n\n   A private catalog also needs `\"token\": { \"command\": [\"gh\", \"auth\", \"token\"] }`, a command\n   whose output can read the catalog's repository. Never put a token itself in the file.\n\n";
+
+/**
+ * @param {string} text  The template's README.
+ * @param {string} name  The new catalog's name.
+ * @returns {string} The README with everything before its first "## " heading replaced by an intro naming the
+ *   catalog, the template's own sections (TEMPLATE_SECTIONS) replaced by NEXT_STEPS, and every other section kept.
+ */
 function readmeIntro(text, name) {
   const intro = `# ${name}\n\n${name} is an architecture catalog made from [architecture-catalog-template](https://github.com/jamiemitchellconsultants/architecture-catalog-template). Its catalog content is in \`catalog/\`; the toolkit that validates, indexes and publishes it came with the template.\n\nThis repository uses Pencils Down. See [AGENTS.md](AGENTS.md) for the feature lifecycle and\n[the ontology](docs/ontology.md) for catalog terminology.\n\n`;
   const at = text.search(/^## /m);
-  return at === -1 ? intro : intro + text.slice(at);
+  const sections = at === -1 ? [] : text.slice(at).split(/^(?=## )/m);
+  const kept = sections.filter((section) => !TEMPLATE_SECTIONS.includes(section.slice(3, section.indexOf("\n") === -1 ? undefined : section.indexOf("\n")).trim()));
+  const nextSteps = kept.length < sections.length ? NEXT_STEPS : "";
+  return `${intro}${nextSteps}${kept.join("")}`.replace(/\n+$/, "\n");
 }
 
 /** Replaces the paragraph under "## What this repository is". */

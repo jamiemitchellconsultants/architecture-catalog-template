@@ -66,6 +66,10 @@ test("the runner runs the local layer without the deployed checks, and the deplo
   assert.throws(() => plan(["staging"], {}), /must be local or deployed/);
 });
 
+test("the runner leaves NODE_TEST_CONTEXT out of both layers, so its nested node --test can fail when run from inside a test", () => {
+  for (const where of ["local", "deployed"]) assert.equal(plan([where], { NODE_TEST_CONTEXT: "child-v8" }).env.NODE_TEST_CONTEXT, undefined, where);
+});
+
 test("Q3's check passes a report whose target is not yet in force, and enforces the target once it is", () => {
   const report = (queries, found, note) => `Reference queries: ${queries}. Found in the first 5 results: ${found} (x%).\n\n${note}\n`;
   assert.deepEqual(q3Misses(report(6, 6, "- The target is not yet in force: it applies once the catalog holds at least 30 entries, and it holds 1.")), []);

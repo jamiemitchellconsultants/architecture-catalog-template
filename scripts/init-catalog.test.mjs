@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { entryMarkdown, POSITIVE_SECTIONS, tempDir, writeFiles } from "./catalog/test-support.mjs";
 import { ALREADY_INITIALISED, EMPTY_NARRATIVE, initCatalog, rewriteCodeOwners, SAMPLE_RELEASE_NOTE, templateHistory, templateOnlyTests, USAGE } from "./init-catalog.mjs";
 import { TEMPLATE_MARKER } from "./template-state.mjs";
-import { nestedTestEnv, scratchCopy, treeSnapshot } from "./template-test-support.mjs";
+import { nestedTestEnv, pencilsDownExample, scratchCopy, treeSnapshot } from "./template-test-support.mjs";
 
 const ARGS = ["--name", "Acme catalog", "--contact-route", "Raise an issue in acme/catalog", "--steward", "acme-architects"];
 
@@ -77,6 +77,8 @@ test("B9: writes the name and contact route, removes the sample, empties the que
   assert.match(read(root, "catalog/catalog.yml"), /^name: Acme catalog$/m);
   assert.match(read(root, "catalog/catalog.yml"), /^contactRoute: Raise an issue in acme\/catalog$/m);
   assert.match(read(root, "catalog/catalog.yml"), /^# Optional, for the catalog-import skill/m, "comments are kept");
+  assert.match(read(root, "catalog/catalog.yml"), /^# The catalog's own settings\.$/m);
+  assert.doesNotMatch(read(root, "catalog/catalog.yml"), /SampleCatalog|invented/, "the copy no longer says it is the sample");
   for (const folder of ["patterns", "technologies"]) assert.deepEqual(existsSync(join(root, "catalog", folder)) ? readdirSync(join(root, "catalog", folder)) : [], []);
   assert.deepEqual(readdirSync(join(root, "catalog/domains")), ["README.md"]);
   assert.match(read(root, "catalog/reference-queries.yml"), /^queries: \[\]$/m);
@@ -104,6 +106,21 @@ test("B10: rewrites code owners and keeps comments and blank lines", () => {
   assert.equal(rewriteCodeOwners(text, ["acme-architects", "acme/reviewers"]), "# Default owner\n* @acme-architects @acme/reviewers\n\n# Catalog content\n/catalog/ @acme-architects @acme/reviewers\n");
 });
 
+test("B10: keeps inline comments, escaped spaces and ownerless rules", () => {
+  const text = "* @old # default owner\n/path\\ with\\ space/ @old\n/generated/\n/vendor/ # nobody owns this\n\\#notes @old\n";
+  assert.equal(rewriteCodeOwners(text, ["acme"]), "* @acme # default owner\n/path\\ with\\ space/ @acme\n/generated/\n/vendor/ # nobody owns this\n\\#notes @acme\n");
+});
+
+test("B10: writes a steward named twice only once", () => {
+  assert.equal(rewriteCodeOwners("* @old\n", ["acme", "acme", "Acme", "acme/reviewers"]), "* @acme @acme/reviewers\n");
+});
+
+test("B10: a repeated --steward is reported once", async () => {
+  const root = scratchCopy();
+  const { stewards } = await initCatalog([...ARGS, "--steward", "@acme-architects"], { root });
+  assert.deepEqual(stewards, ["acme-architects"]);
+});
+
 test("B10, B11: the copy's CODEOWNERS names the stewards and its narrative is empty", async () => {
   const root = scratchCopy();
   await initCatalog([...ARGS, "--steward", "@acme/reviewers"], { root });
@@ -126,6 +143,10 @@ test("B32: the README, the AGENTS.md line and the narrative title name the new c
   await initCatalog(ARGS, { root });
   assert.match(read(root, "README.md"), /^# Acme catalog\n\nAcme catalog is an architecture catalog made from \[architecture-catalog-template\]/);
   assert.doesNotMatch(read(root, "README.md"), /^# Architecture Catalog Template/m);
+  assert.doesNotMatch(read(root, "README.md"), /^## (Start a catalog from this template|See it with sample data)$/m);
+  assert.doesNotMatch(read(root, "README.md"), /npm run (init-catalog|seed)/, "no command that now refuses");
+  assert.match(read(root, "README.md"), /^## Next steps$/m);
+  assert.deepEqual(pencilsDownExample(read(root, "README.md")), pencilsDownExample(read(scratchCopy(), "README.md")), "the same example as the template's README");
   assert.match(read(root, "AGENTS.md"), /^Acme catalog: an architecture catalog made from architecture-catalog-template\.$/m);
   assert.doesNotMatch(read(root, "AGENTS.md"), /^architecture-catalog-template: a GitHub template/m);
   assert.equal(JSON.parse(read(root, ".project-narrative.json")).title, "Acme catalog — Project Narrative");
