@@ -175,6 +175,12 @@ repository made from this template with "Use this template". Its history paths a
 - **B27 (P2).** Given a copy that has not been initialised, when the team runs
   `npm run acceptance:deployed` without `--repository`, then it checks the copy's own repository,
   read from its `origin` remote, not the template.
+- **B30 (P1).** Given a catalog whose `catalog/` holds any `SampleCatalog` entry, when it publishes,
+  then the release description says how many of its entries are sample content, invented for the
+  template, so anyone looking at the copy's releases can see its state; a release with no sample
+  entries says nothing about it. Nothing stops a team connecting tools to such a release.
+- **B31 (P1).** Given the `SampleCatalog`, when any reader or tool shows the catalog's name or
+  contact route, then both say the catalog is an invented sample.
 - **B18 (P1).** Given the template's README, when a reader looks for how to start a catalog, then
   "Start a catalog from this template" gives the steps: use the template, run `init-catalog` once,
   try the sample out in the copy (the copy starts with it, so its first releases publish it), then
@@ -220,6 +226,7 @@ repository made from this template with "Use this template". Its history paths a
 | U7 | What do reference queries hold after `init-catalog`? | None. Queries name sample ids, which are removed; the publication reports an empty set as it does today. Analyst's call. B9. |
 | U8 | Does `init-catalog` reset the `ApplicabilityVocabulary`? | No. Its dimensions are generic and the copy edits them by pull request. Analyst's call. B9. |
 | U10 | Do the guard tests run in a copy being tried out? | No: they apply only in the template repository, so a team's trial entries do not fail CI. Analyst's call from Jamie's journey. B25. |
+| U11 | Should a copy being tried out be kept away from real tools, such as a pencils-down repository? | No enforcement: a team may well use an isolated synthetic environment, but that is its judgement. The catalog makes its state visible instead (Jamie, 2026-12-08). B30, B31. |
 | U9 | Who checks that a name list is complete? | Deferred, out of scope: the list starts from common real organisations and the clean-before-public check is the backstop. |
 
 ### Retired behaviours
