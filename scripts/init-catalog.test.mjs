@@ -58,6 +58,15 @@ test("B24: refuses, naming the file and the sample id it depends on, when a team
   await refuses(root, ARGS, (error) => /catalog\/patterns\/team-pattern\.md/.test(error.message) && /integration/.test(error.message));
 });
 
+test("Q1: refuses, naming the file, and changes no file when a file it rewrites is missing or unreadable", async () => {
+  for (const [path, damage] of [[".github/CODEOWNERS", null], ["README.md", null], ["AGENTS.md", null], [".project-narrative.json", "not json"]]) {
+    const root = scratchCopy();
+    if (damage === null) rmSync(join(root, path));
+    else writeFiles(root, { [path]: damage });
+    await refuses(root, ARGS, (error) => error.message.startsWith("init-catalog refuses:") && error.message.includes(path));
+  }
+});
+
 const read = (root, path) => readFileSync(join(root, path), "utf8");
 
 test("B9: writes the name and contact route, removes the sample, empties the queries, keeps templates, vocabulary and search settings", async () => {
