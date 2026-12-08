@@ -28,6 +28,7 @@ This document records what was asked, what was decided, why, and what followed.
 | [18](#entry-dev-build-increments-4-6-complete-the-catalog-snapshot-build-54) | 2026-12-07 | [Dev] Build increments 4–6: complete the catalog snapshot build (#54) | product | Snapshot entries carry their owning domain, alternatives, agent considerations and sources from the index, and leave out what is empty. |
 | [19](#entry-user-docs-acceptance-catalog-contract-snapshot) | 2026-12-07 | [User] Docs & acceptance: catalog contract snapshot | product | - B3 is accepted by running Pencils Down 1.1.0's own `catalog consult`, fetched at its `v1.1.0` tag, against a local snapshot file and against the latest release. This replaces a person driving Pencils Down's architect phase. |
 | [20](#entry-docs-design-and-plan-for-the-public-catalog-template) | 2026-12-08 | docs: design and plan for the public catalog template | product | - A public GitHub template repository is made once from this repository's `main`, with one fresh initial commit, and becomes the home of all future toolkit work: features, fixes, ADRs and releases. |
+| [21](#entry-docs-design-synthetic-sample-catalog-and-init-catalog-13) | 2026-12-08 | docs(design): synthetic sample catalog and init-catalog (#13) | product | - The `SampleCatalog` is a bundled fixture; `npm run seed` writes it into `catalog/`, and the toolkit's tests read it rather than the live catalog ([ADR 0010](docs/adr/0010-sample-catalog-as-a-bundled-fixture.md)). |
 
 ---
 
@@ -660,3 +661,32 @@ This repository is about to receive confidential catalog entries. Once it does, 
 ---
 
 AI-Fingerprint: sha256:0912b57cceca
+
+---
+
+<a id="entry-docs-design-synthetic-sample-catalog-and-init-catalog-13"></a>
+
+## Entry 21 — 2026-12-08 — docs(design): synthetic sample catalog and init-catalog (#13)
+
+*Kind: product. Status: accepted.*
+
+## Context
+
+The template must publish a working synthetic catalog and stay free of any real organisation's content, while a team that makes a catalog from it wants to try the catalog out with the sample and then clear it with the least typing. The toolkit's tests read the live `catalog/`, so they would fail once a copy clears it.
+
+## Decision
+
+- The `SampleCatalog` is a bundled fixture; `npm run seed` writes it into `catalog/`, and the toolkit's tests read it rather than the live catalog ([ADR 0010](docs/adr/0010-sample-catalog-as-a-bundled-fixture.md)).
+- A copy starts with the sample. A one-time `npm run init-catalog` removes only sample ids, keeps a team's own trial entries, resets the narrative and code owners, removes template-only history and tests (including the deployed acceptance files), and writes nothing unless every check passes ([ADR 0011](docs/adr/0011-one-time-initialiser-and-template-state.md)).
+- "Initialised" is the absence of `scripts/template.test.mjs`; "in the template" is the repository's identity. Guard tests run only in the template.
+- Copies are not kept away from real tools; their state is made visible instead: releases say how many entries are sample content, and the sample's name says it is invented.
+
+## Consequences
+
+- After initialisation `seed` refuses; the sample stays visible in the template's releases.
+- Sample releases published while a team tries a copy out remain until deleted; `init-catalog` gives the command.
+- Deleting `scripts/template.test.mjs` by hand makes a copy look initialised.
+
+---
+
+AI-Fingerprint: sha256:28a4af0a4a32
