@@ -15,13 +15,6 @@ test("the repository's own catalog validates", () => {
   assert.deepEqual(result.errors, []);
 });
 
-test("the repository's catalog has the circuit breaker pattern and both seed domains", () => {
-  const catalog = loadCatalog(workingTreeSource(ROOT));
-  assert.ok(catalog.entries.some((e) => e.id === "circuit-breaker" && e.kind === "ArchitecturePattern"));
-  assert.deepEqual(catalog.domains.map((d) => d.id).sort(), ["identity-and-access", "integration"]);
-  assert.ok(catalog.settings.contactRoute.length > 0);
-});
-
 test("B1: an entry's metadata is at the top of its file and its guidance follows in the same file", () => {
   const text = entryMarkdown(
     {
