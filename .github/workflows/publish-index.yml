@@ -6,6 +6,9 @@
 # commit and leaves the previous release as latest (B13). The release also carries the
 # CatalogSnapshot, built from the index it is released with and checked by the CatalogContract's
 # check before anything is created; a release that cannot carry both files is deleted (ADR 0009).
+# Publication runs only on main (B2, B12). A run started by hand on any other branch fails in the
+# guard job, before anything is built or released, so an unreviewed branch can never be published
+# or promoted as latest.
 
 name: publish-index
 
@@ -28,8 +31,22 @@ permissions:
   contents: read
 
 jobs:
+  guard:
+    name: publish-index-guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Publish only from main
+        if: github.ref != 'refs/heads/main'
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          echo "::error::publish-index publishes only from main, and this run is on $REF. Run it by hand on main only."
+          exit 1
+
   build:
     name: publish-index-build
+    needs: guard
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
