@@ -14,6 +14,20 @@ test("B2: publication runs only for pushes to the default branch, or by hand", (
   assert.deepEqual(on.push.branches, ["main"]);
 });
 
+test("B2, B12: a run on any branch but main fails in the guard, before anything is built or released", () => {
+  const wf = workflow();
+  assert.equal(wf.jobs.build.needs, "guard");
+  assert.equal(wf.jobs.promote.needs, "build");
+  assert.equal(wf.jobs.guard.permissions, undefined);
+  const [step, ...rest] = wf.jobs.guard.steps;
+  assert.deepEqual(rest, []);
+  assert.equal(step.if, "github.ref != 'refs/heads/main'");
+  assert.equal(step.uses, undefined);
+  assert.match(step.run, /::error::/);
+  assert.match(step.run, /exit 1/);
+  assert.doesNotMatch(step.run, /\$\{\{/);
+});
+
 test("publication runs when anything the index is built from changes", () => {
   assert.deepEqual(workflow().on.push.paths, [
     "catalog/**",
@@ -100,8 +114,9 @@ test("B1, B13: promotion marks latest only through publish promote, then prunes 
   assert.match(script, /publish prune --keep 10/);
 });
 
-test("every job runs Node.js 24 and names the repository for gh", () => {
-  for (const job of Object.values(workflow().jobs)) {
+test("every job that publishes runs Node.js 24 and names the repository for gh", () => {
+  const { build, promote } = workflow().jobs;
+  for (const job of [build, promote]) {
     const node = job.steps.find((s) => String(s.uses).startsWith("actions/setup-node"));
     assert.equal(node.with["node-version"], 24);
     assert.equal(job.env.GH_REPO, "${{ github.repository }}");
