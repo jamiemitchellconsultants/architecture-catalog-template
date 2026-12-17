@@ -120,6 +120,10 @@ The extract's format is confluence-ontology-import's ADR 0011: `ExtractPage` fil
 | Does a fact's confirmation travel into the citation? | Analyst's call: no. It is shown in the pull request description (B17) and stays on the page, where it can change. |
 | Do the index and snapshot carry the new fields? | Analyst's call: yes (B13). The contract leaves the items of `sources` open, so no contract change is needed. |
 | Repository export's own open question: does one group examine several repositories? | Deferred, as above. |
+| Should validation block `Required` on a draft whose only sources are extract facts? | Jamie, in review: no. B16's prompt for a mandate statement is enough. |
+| Is a new import-cite command acceptable toolkit surface? | Jamie, in review: yes (B9). |
+| Does a fact count as unchanged when only the commit moved (B18)? | Jamie, in review: yes; the citation keeps its old commit. |
+| Does a maintainer need anything no scenario covers, such as a match list with nothing drafted? | Jamie, in review: no. |
 | Division ontology instances as evidence (#39) | Deferred: out of scope, but B14's "Evidence of practice" block is the place #39's evidence should also appear. |
 
 ### Terms
