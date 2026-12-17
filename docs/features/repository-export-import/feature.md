@@ -57,3 +57,71 @@ This records what was said, not what was decided; the sections above are the vis
 > should architecture-catalog#113 really be in architecture-catalog-template then picked up by archticture-catalog
 
 > yes, move it then work on it
+
+## [Analyst] Behaviours
+
+The extract's format is confluence-ontology-import's ADR 0011: `ExtractPage` files and a manifest under `content/_repository/` of a `GroupRepository`. The catalog reads them; it never reads the `SourceRepository` itself.
+
+### Outcome 1: a group repository's code extract reaches the catalog
+
+- **B1 (P1)** Given a `GroupRepository` that holds `content/_repository/manifest.json`, when import-fetch fetches it, then it reports the `SourceRepository` and the commit the extract read, and lists each `ExtractPage` to read with its topic and the number of facts on it in force.
+- **B2 (P1)** Given a `GroupRepository` with no `content/_repository/` folder, when import-fetch fetches it, then its report and the import behave exactly as they did before this feature.
+- **B3 (P1)** Given an `ExtractPage` holding facts in force and superseded facts, when catalog-import drafts from it, then it draws only on facts in force, and it tells the maintainer that superseded facts were skipped, naming any replacement.
+- **B4 (P1)** Given a topic whose `ExtractPage` records a knowledge gap, when the maintainer asks for that topic, then catalog-import says no answer was found there and what was examined, and drafts nothing from it.
+- **B5 (P1)** Given an extract whose manifest or an `ExtractPage` does not parse, or whose manifest names a format version the toolkit does not know, when import-fetch fetches it, then it names the file and the line or field that failed, lists the whole extract as content it cannot read, and carries on with any Confluence pages.
+- **B6 (P1)** Given an `ExtractPage` whose header names a different `SourceRepository` or commit from the manifest, when import-fetch fetches it, then it reports the disagreement and lists that page as content it cannot read.
+- **B7 (P2)** Given a fact in force that describes a pattern or technology the catalog already holds, when catalog-import drafts, then it drafts no duplicate and offers to add the fact as a further source of that entry, as it does for a Confluence page.
+- **B8 (P2)** Given a fact whose topic matches the concerns of one or more `GuidanceDomain` entries, when catalog-import asks for a new entry's domain, then it lists those domains first; the topics `system` and `domain` match no domain, and the maintainer still chooses.
+
+### Outcome 2: every claim drawn from code cites the code
+
+- **B9 (P1)** Given a fetched extract, when the agent asks import-cite for fact F12, then it prints the complete `SourceCitation`: the `GroupRepository` as `repository`, the `ExtractPage` as `path`, the pinned `revision`, and `fact`, `sourceRepository`, `sourceCommit` and `sourceLocations` (each path with its first and last line) exactly as the page records them.
+- **B10 (P1)** Given a fact that does not exist on the fetched pages, or is superseded, when the agent asks import-cite for it, then it refuses, says which, and names any replacement.
+- **B11 (P1)** Given an entry whose repository citation has a path under `content/_repository/`, when validation runs, then it fails the citation unless it has `fact`, `sourceRepository`, a full `sourceCommit` and at least one location with a path and a line range whose first line is not after its last.
+- **B12 (P1)** Given an entry whose citation has `fact`, `sourceRepository`, `sourceCommit` or `sourceLocations` and a path outside `content/_repository/`, or is an external reference, when validation runs, then it fails the citation and names the field.
+- **B13 (P1)** Given an approved entry with an extract citation, when the `SemanticIndex` and `CatalogSnapshot` are built, then each carries the citation with every field, and the snapshot still passes the contract check.
+- **B14 (P2)** Given an entry with extract citations, when the generated text is brought into step, then the entry shows an "Evidence of practice" block listing each cited fact as `sourceRepository`, path and lines at the short commit, with the statement that this is what a repository contained, not a recommendation.
+
+### Outcome 3: practice never becomes a mandate
+
+- **B15 (P1)** Given a draft drawn from extract facts, when catalog-import needs the entry's strength, then it asks the maintainer and offers no default, no suggestion and no count of repositories using it.
+- **B16 (P1)** Given a draft drawn only from extract facts, when the maintainer chooses `Required`, then catalog-import asks for a mandate statement from the maintainer or a non-extract source, and never quotes an `ExtractPage` as one.
+- **B17 (P1)** Given a pull request whose drafts cite extract facts, when propose writes its description, then the description says, for each such draft, that its extract citations are evidence of practice and did not set its strength, and shows whether each fact was confirmed by someone who knows the system.
+
+### Outcome 4: re-import follows the code without re-reviewing everything
+
+- **B18 (P1)** Given an entry citing fact F12, when import-compare runs against a newer fetch where F12 is still in force with the same statement and the same paths and lines, then it reports the citation unchanged, even though the commits moved, and no pull request is needed for it.
+- **B19 (P1)** Given an entry citing fact F12, when import-compare finds F12 superseded with replacements, then it shows the cause and reason, and each replacement's statement and locations, and offers to cite the replacements in its place; it changes nothing until the maintainer chooses.
+- **B20 (P1)** Given an entry citing fact F12, when import-compare finds F12 superseded with no replacement, then it shows the cause and reason and offers to remove the citation or keep it at its old revision; it never removes it unprompted.
+- **B21 (P2)** Given an entry citing a fact that no fetched page holds, when import-compare runs, then it reports the citation as one it cannot check, because a fact id is never removed, and names the page it expected.
+
+### Outcome 5: existing catalogs keep working
+
+- **B22 (P1)** Given the catalog as it is before this feature, when validation, the index build and the contract check run, then every existing entry and citation passes unchanged, and the published formats change only by adding optional fields.
+- **B23 (P2)** Given the `SampleCatalog`, when it is seeded, then at least one entry cites an extract fact from an invented `GroupRepository` and `SourceRepository`, and init-catalog removes it with the rest of the sample.
+
+### Quality attributes
+
+- **Q1 (all)** No command contacts a `SourceRepository`: the only network or Git access is the existing clone of the `GroupRepository` with the maintainer's own access.
+- **Q2 (outcome 1, 2)** Reading is closed: a page or manifest the reader would refuse in any part is never partly used; every refusal names the file and the line or field.
+- **Q3 (outcome 2)** import-cite is deterministic: the same fetch and fact give byte-identical output.
+- **Q4 (outcome 5)** No existing test changes its expectation, other than for a format version number.
+
+### Uncertainties
+
+| Question | Decision |
+| --- | --- |
+| A new kind of `SourceCitation`, or new fields on the repository citation? | Analyst's call: new optional fields (`fact`, `sourceRepository`, `sourceCommit`, `sourceLocations`) on the repository citation, so `repository`, `path` and `revision` still name the group repository it was read from. |
+| One `SourceRepository` per `GroupRepository`? | Analyst's call: the manifest names one source, so the toolkit reads one. Several sources are deferred until confluence-ontology-import supports them. |
+| Should the agent type commits and lines into a citation? | Analyst's call: no. import-cite prints the citation from the fetched page (B9), because a hand-typed 40-character commit is where a citation goes wrong. |
+| What happens to a superseded fact on re-import? | Analyst's call: shown with cause, reason and replacements, and the maintainer chooses (B19, B20). |
+| May a fact's topic suggest a domain? | Analyst's call: it may order the list the maintainer chooses from (B8), never choose. |
+| Must validation check a fact against the extract? | Analyst's call: no. Validation stays offline and checks shape (B11, B12); import-cite and import-compare check facts against the fetched pages. |
+| Does a fact's confirmation travel into the citation? | Analyst's call: no. It is shown in the pull request description (B17) and stays on the page, where it can change. |
+| Do the index and snapshot carry the new fields? | Analyst's call: yes (B13). The contract leaves the items of `sources` open, so no contract change is needed. |
+| Repository export's own open question: does one group examine several repositories? | Deferred, as above. |
+| Division ontology instances as evidence (#39) | Deferred: out of scope, but B14's "Evidence of practice" block is the place #39's evidence should also appear. |
+
+### Terms
+
+Added to the ontology: `SourceRepository`, `ExtractPage`, `ExtractedFact`, and the `SourceCitation` fields `fact`, `sourceRepository`, `sourceCommit` and `sourceLocations`. `GroupRepository` is widened to hold an extract as well as, or instead of, Confluence pages.
