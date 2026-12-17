@@ -129,3 +129,95 @@ The extract's format is confluence-ontology-import's ADR 0011: `ExtractPage` fil
 ### Terms
 
 Added to the ontology: `SourceRepository`, `ExtractPage`, `ExtractedFact`, and the `SourceCitation` fields `fact`, `sourceRepository`, `sourceCommit` and `sourceLocations`. `GroupRepository` is widened to hold an extract as well as, or instead of, Confluence pages.
+
+## [Architect] Structure
+
+No new runtime, service, secret or workflow. Everything runs where the toolkit already runs: Node 24 on a laptop or in the Compose service, and GitHub Actions for checks and publication, as the shared-architecture-catalog architecture sets out. The `GroupRepository` is still cloned with the maintainer's own Git access, and nothing reaches a `SourceRepository` (Q1). The feature adds one module and one subcommand, and changes existing components C3, C4, C5, C7, C8, C10 and C12 and the `SampleCatalog` fixture.
+
+### Components
+
+| Component | Responsibility | Serves |
+| --- | --- | --- |
+| **Extract reader** `scripts/catalog/extract.mjs` (new) | Reads `content/_repository/manifest.json` and every `ExtractPage` in a fetched folder, in the closed format of confluence-ontology-import's ADR 0011, with a reader written here ([ADR 0013](../../adr/0013-catalog-side-reader-for-the-extract-format.md)). `readExtract(dir) -> { present, source: { repository, commit }, pages, problems }`, where each page holds its header, gap and facts, and each fact its id, statement, citations, confirmation and superseded record. It refuses a whole file on any unknown field, line or format version, naming the file and line (Q2), and checks every page's header against the manifest (B6). `factCitation(extract, page, fact)` builds the `SourceCitation` for one fact. | B1, B3–B6, B9, B10, Q2, Q3 |
+| **import-fetch** (C12, changed) | After cloning, calls the extract reader. Reports the `SourceRepository`, its commit, and each page with its topic and facts in force (B1). A refused extract goes on the list of content it cannot read, and the Confluence pages are unaffected (B5, B6). The manifest it writes records the extract summary for import-cite and import-compare. A folder with no extract changes nothing (B2). | B1, B2, B5, B6 |
+| **import-cite** (C5, new subcommand) | `node scripts/catalog.mjs import-cite --dir <fetched folder> --fact F12` prints one citation as YAML, ready to paste under `sources`. It refuses an unknown or superseded fact, naming any replacement (B10). | B9, B10, Q3 |
+| **import-compare** (C12, changed) | For a citation that names a `fact`, compares the fact by id between the cited and the fetched extract, not the page by diff ([ADR 0014](../../adr/0014-extract-citations-as-optional-fields-compared-by-fact.md)): unchanged when its statement and locations' paths and lines are equal, whatever the commits (B18); superseded, with cause, reason and each replacement's statement and locations (B19, B20); or missing, naming the page it expected (B21). It never edits an entry. | B18–B21 |
+| **Citations rule** (C3, changed) | A repository citation may also carry `fact`, `sourceRepository`, `sourceCommit` and `sourceLocations`. All four are required when the path is under `content/_repository/`, and none is allowed otherwise or on an external reference. `sourceCommit` is 40 or 64 lowercase hexadecimal characters, and each location has a relative path and `lines: [first, last]` with `1 ≤ first ≤ last`. Shape only; no network (B11, B12). | B11, B12, B22 |
+| **Evidence block** (C4, changed) | A generated "Evidence of practice" block in each entry that has extract citations, after the "Who to ask" block: one line for each cited fact, giving `sourceRepository`, the path and lines at the short commit, and the fact id, followed by the statement that this is what a repository contained, not a recommendation. Entries with no extract citations get no block, so their generated text is unchanged (B22). | B14, B22 |
+| **Index and snapshot** (C7, C8, snapshot) | The index already copies citations in full, and the snapshot copies them into the contract's open `sources` list. The schema's `sourceCitation` gains the four optional properties, and the index format moves from 1.1.0 to 1.2.0, a minor and additive change (ADR 0014). The contract check is unchanged. | B13, B22 |
+| **Pull request description** (C10, changed) | For each draft with extract citations, a section that says those citations are evidence of practice and did not set its strength, and lists each cited fact with "confirmed" or "not confirmed", taken from the fetched page (B17). | B17 |
+| **catalog-import skill** (C12, changed) | Reads only the pages import-fetch lists. It draws on facts in force, names any skipped superseded fact (B3), and reports gaps (B4). It offers further-source changes over duplicates (B7) and lists domains whose concerns match the fact's topic first (B8). It gets every extract citation from import-cite and never types one (B9). It never suggests a strength, offers none by default and shows no usage count (B15). For `Required` it asks for a mandate statement that does not come from an `ExtractPage` (B16). | B3, B4, B7–B9, B15, B16 |
+| **Sample fixture** `test/fixtures/sample-catalog/` (changed) | One existing sample entry gains an extract citation from an invented `GroupRepository` and `SourceRepository`, so the template's release shows the shape. init-catalog removes it with the rest of the sample, unchanged (B23). | B23 |
+| **Extract test fixture** `scripts/catalog/fixtures/extract/` (new) | A small group repository folder with a manifest and pages rendered by confluence-ontology-import's own renderer at a recorded commit, including a superseded fact, a replacement, a gap and a page with a mismatched header. It is the reader's contract test, regenerated only through a reviewed change. | B1–B6, B9, B10, B18–B21, Q2 |
+
+### Structure
+
+```mermaid
+flowchart LR
+  G[GroupRepository clone] --> F[import-fetch] --> X[Extract reader]
+  X --> M[fetch manifest]
+  M --> CI[import-cite] --> E[entry sources]
+  M --> CO[import-compare]
+  E --> V[Citations rule]
+  E --> B[Evidence block]
+  E --> IX[Index and snapshot]
+  E --> PR[propose description]
+```
+
+### Deployment and runtime
+
+| Environment | Where and how it runs | Who can reach it |
+| --- | --- | --- |
+| Local | Unchanged: Node 24 from a clone, or the Compose service. import-fetch, import-cite and import-compare run here, with the maintainer's own Git access to the `GroupRepository`. | The maintainer. |
+| CI | Unchanged: `catalog-check` runs the citations rule and the generated-text check; `publish-index` builds the 1.2.0 index and the snapshot. | Maintainers, through check results. |
+| Published | Unchanged: index releases. | Anyone with read access to the catalog's repository. |
+
+| Concern | Local | CI | Published |
+| --- | --- | --- | --- |
+| `GroupRepository` read | Existing clone with the maintainer's own credentials | Not used | Not applicable |
+| `SourceRepository` | Never contacted; known only from the extract | Never contacted | Cited only |
+| Extract format | Reader in this repository, tested against fixtures from confluence-ontology-import's renderer | Same tests | Not applicable |
+
+### Architect's calls
+
+- **No questions were needed on deployment.** Nothing new is hosted or run: the change is in commands maintainers already run.
+- **The catalog writes its own reader of the extract format** and never runs or vendors confluence-ontology-import's code, keeping the `GroupRepository` rule that the catalog runs none of the populating tool's code (ADR 0013).
+- **Extract citations are four optional fields on the repository citation, compared by fact id**, and the index format takes a minor version (ADR 0014).
+- **The evidence block sits after "Who to ask"** so the guidance, then who decides it, then what is in practice read in that order.
+
+### Traceability
+
+| Id | Served by |
+| --- | --- |
+| B1 | Extract reader, import-fetch |
+| B2 | import-fetch (no extract, no change) |
+| B3 | Extract reader (superseded records), catalog-import skill |
+| B4 | Extract reader (gap), catalog-import skill |
+| B5 | Extract reader (closed parse), import-fetch (unreadable list) |
+| B6 | Extract reader (header check), import-fetch |
+| B7 | catalog-import skill, similar |
+| B8 | catalog-import skill, domain concerns |
+| B9 | import-cite, Extract reader `factCitation` |
+| B10 | import-cite |
+| B11 | Citations rule |
+| B12 | Citations rule |
+| B13 | Index and snapshot |
+| B14 | Evidence block |
+| B15 | catalog-import skill |
+| B16 | catalog-import skill |
+| B17 | Pull request description |
+| B18 | import-compare |
+| B19 | import-compare |
+| B20 | import-compare |
+| B21 | import-compare |
+| B22 | Citations rule, Evidence block, Index and snapshot, existing tests |
+| B23 | Sample fixture, init-catalog |
+| Q1 | import-fetch (the only clone), no other network code |
+| Q2 | Extract reader, Extract test fixture |
+| Q3 | import-cite, Extract reader |
+| Q4 | Existing test suite, run unchanged except the index format version |
+
+### Decisions
+
+- [ADR 0013 — Catalog-side reader for the extract format](../../adr/0013-catalog-side-reader-for-the-extract-format.md)
+- [ADR 0014 — Extract citations as optional fields, compared by fact](../../adr/0014-extract-citations-as-optional-fields-compared-by-fact.md)
