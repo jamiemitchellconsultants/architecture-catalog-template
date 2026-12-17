@@ -2,7 +2,7 @@
 // *.test.mjs files.
 
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fakeEmbedder } from "./embedders/fake.mjs";
@@ -252,4 +252,16 @@ export function fakeRunner(responses) {
     return JSON.stringify(value);
   };
   return { runner, calls };
+}
+
+/**
+ * The files of an extract fixture under scripts/catalog/fixtures/extract/, as a map for
+ * gitRepoWith or writeFiles (ADR 0013).
+ * @param {"v1"|"v2"} [version]  v1 is a first export; v2 is a later export of the same
+ *   SourceRepository at a new commit.
+ * @returns {Record<string, string>} "content/_repository/<name>" → text, for every file.
+ */
+export function extractFiles(version = "v1") {
+  const folder = new URL(`./fixtures/extract/${version}/content/_repository/`, import.meta.url);
+  return Object.fromEntries(readdirSync(folder).sort().map((name) => [`content/_repository/${name}`, readFileSync(new URL(name, folder), "utf8")]));
 }
