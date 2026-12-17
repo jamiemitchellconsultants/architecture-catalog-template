@@ -221,3 +221,183 @@ flowchart LR
 
 - [ADR 0013 — Catalog-side reader for the extract format](../../adr/0013-catalog-side-reader-for-the-extract-format.md)
 - [ADR 0014 — Extract citations as optional fields, compared by fact](../../adr/0014-extract-citations-as-optional-fields-compared-by-fact.md)
+
+## [User] Runbook, user guide and acceptance
+
+Behaviour ids (B) and quality attribute ids (Q) are those in the Analyst section above. Terms follow
+[the ontology](../../ontology.md).
+
+### Runbook
+
+This feature adds no server, secret, setting or workflow. It adds the `import-cite` subcommand, a
+`--fetched` option to `propose`, and the extract fixtures under `scripts/catalog/fixtures/extract/`.
+It changes `import-fetch`, `import-compare`, the citations rule, `build` and the index format, which
+moves to 1.2.0. Everything in the
+[shared architecture catalog runbook](../shared-architecture-catalog/05-runbook.md) and the
+[contract snapshot runbook](../catalog-contract-snapshot/05-runbook.md) still applies.
+
+#### Environments
+
+| Environment | What it is | Used for |
+| --- | --- | --- |
+| Local build | A clone of `jamiemitchellconsultants/architecture-catalog-template` on the branch under test, with Node.js 24 and `npm ci` run. | The local layer of acceptance, with a local `GroupRepository` built from the fixtures. |
+| CI | The `catalog-check` workflow on the build pull request. | The toolkit tests, validation and generated-text checks. |
+| **Deployed (Published)** | The template repository's `main` and its latest `index-<short commit>` release, which publishes the `SampleCatalog`. | **This is the deployed environment that acceptance uses.** Its sample entry `managed-postgresql` cites one fact. |
+
+#### Deploy
+
+Merging the build pull request into `main` is the deployment. The publication that follows releases
+an index at format 1.2.0 with the sample's fact citation. Catalogs made from the template take the
+change by syncing the toolkit, as architecture-catalog will (#114). Nothing has to change in a
+`GroupRepository`: one populated by confluence-ontology-import's Repository export already holds
+`content/_repository/`.
+
+When confluence-ontology-import changes its extract format, regenerate
+`scripts/catalog/fixtures/extract/` with that repository's renderer, in its own reviewed pull
+request. The reader refuses any page that differs from what it can render (Q2).
+
+#### Operate
+
+| Task | Command | Notes |
+| --- | --- | --- |
+| Fetch a group repository, with its extract | `node scripts/catalog.mjs import-fetch --repository <owner/name>` | Reports the `SourceRepository`, commit and each `ExtractPage`, and any part it cannot read (B1, B5, B6). |
+| Cite one fact | `node scripts/catalog.mjs import-cite --dir <fetched folder> --fact <id>` | Paste the item under the entry's `sources`. Refuses a superseded or unknown fact (B9, B10). |
+| Re-import an entry that cites facts | `node scripts/catalog.mjs import-compare --entry <id> --dir <fetched folder>` | Compares by fact id. A moved commit alone is unchanged (B18). |
+| Propose drafts that cite facts | `node scripts/catalog.mjs propose ... --fetched <fetched folder>` | The description shows each fact's confirmation (B17). |
+
+Health checks: `npm test` passes; the latest release's `semantic-index.json` has `"formatVersion": "1.2.0"`;
+`catalog/technologies/managed-postgresql.md` on `main` shows its "Evidence of practice" block.
+
+#### Recover
+
+| Symptom | Cause | Recovery |
+| --- | --- | --- |
+| import-fetch lists an extract page as content it cannot read, naming a line | The page differs from the format this toolkit reads, for example a newer extract format or a hand edit. | Draw on nothing from it. Ask the group repository's owners to re-run the Repository export; if the format changed, update the fixtures and reader in a reviewed pull request. |
+| import-fetch lists every extract file as unreadable, naming a manifest field or version | The manifest is a format version this toolkit does not know. | As above: the toolkit needs the reader for that version. |
+| Validation fails a citation naming `fact`, `sourceRepository`, `sourceCommit` or `sourceLocations` | The citation was typed by hand or edited. | Delete it and paste it again from `import-cite`. |
+| import-compare reports a fact it cannot check | The fetched pages hold no such fact; a fact id is never removed, so the citation or the fetch is wrong. | Check the fetch named the right repository and revision, then ask the maintainer whether to keep or remove the citation. |
+| A publication fails after this change | As in the shared runbook. | As in the shared runbook; the last good release stays latest. |
+
+### User guide
+
+#### For a catalog maintainer, through the catalog-import skill
+
+1. **Name the group repository.** The agent fetches it. If it holds a code extract, the agent tells
+   you which `SourceRepository` and commit it describes, which topics it covers, and how many facts
+   are in force on each. It says plainly that the extract is evidence of practice: what a repository
+   contained, not what anyone should use (B1). If part of the extract cannot be read, it names the
+   file and line and draws on nothing from it (B5, B6).
+2. **Choose what to take.** The agent drafts only from facts in force. It names each superseded
+   fact it skips, with its replacement (B3), and tells you when a topic's page found no answer and
+   what was examined (B4). When a fact describes something the catalog already holds, it offers to
+   add the fact as a further source instead of drafting a duplicate (B7).
+3. **Choose the strength and domain yourself.** The agent lists the domains whose concerns match the
+   facts' topic first (B8), but offers no strength, no default and no count of repositories using
+   something (B15). If you choose `Required` for a draft drawn only from facts, it asks for the
+   mandate in your own words or from a source that is not an extract page (B16).
+4. **Every fact is cited exactly.** The agent gets each citation from `import-cite`, with the file
+   and lines at the commit the extract read (B9, B10). Validation fails a citation that is missing
+   any of them (B11, B12).
+5. **Review the pull request.** Its description says, for each draft citing facts, that they are
+   evidence of practice that did not set the strength, and whether each fact was confirmed by
+   someone who knows the system (B17).
+6. **Re-import later.** When the group repository is exported again, a fact that is still in force
+   with the same statement, files and lines is unchanged, even though the commits moved, so no pull
+   request is needed for it (B18). A superseded fact is shown with its cause, reason and any
+   replacement, and the agent offers to cite the replacement, or to remove or keep the citation; it
+   changes nothing you have not chosen (B19, B20). A fact the export no longer holds is reported as
+   one it cannot check (B21).
+
+#### For a reviewer or reader
+
+An entry that cites facts shows an "Evidence of practice" block after "Who to ask", listing each fact
+with its `SourceRepository`, files, lines, short commit and fact id, under the statement that this is
+what a repository contained, not a recommendation (B14). The published index and snapshot carry the
+same fields (B13), and existing entries and citations are unchanged (B22). The `SampleCatalog`'s
+managed PostgreSQL entry shows one, from an invented group repository (B23).
+
+### Acceptance
+
+Each behaviour has a walkthrough here and an executable test: the local layer in
+`scripts/acceptance/repository-export-import.acceptance.mjs` and the deployed layer at the end of
+`scripts/acceptance/deployed.acceptance.mjs`, which is template-only. What each test checks is
+summarised in plain language in
+[the acceptance tests' summary](../../../scripts/acceptance/README.md#feature-44-repository-export-import).
+
+#### Setup
+
+- **Local:** a clone of the template on `feature/repository-export-import/build`, `npm ci`. Make a
+  group repository from the fixtures and a scratch catalog branch:
+  ```bash
+  G=$(mktemp -d) && cp -R scripts/catalog/fixtures/extract/v1/content "$G/" && mkdir "$G/pages" && printf '# Fares\n' > "$G/pages/fares.md"
+  git -C "$G" init -q -b main && git -C "$G" add -A && git -C "$G" commit -qm Export
+  git switch -c scratch/extract-walkthrough
+  ```
+- **Deployed:** `gh auth login`; the latest release of `jamiemitchellconsultants/architecture-catalog-template`,
+  after the build pull request has merged and published.
+
+#### Walkthroughs
+
+- **B1.** `node scripts/catalog.mjs import-fetch --repository "$G"`. Expected: a "Code extract of
+  https://github.com/example-org/fare-engine at 07e5c3a…" line, then identity (0 facts in force; a
+  knowledge gap), messaging (1 fact in force) and storage (2 facts in force; 2 superseded), and the
+  import-cite line. Keep the fetched folder as `D`.
+- **B2.** `node scripts/catalog.mjs import-fetch --repository "$G" --paths pages`. Expected: no
+  "Code extract" line. Discard that folder.
+- **B5, B6.** Add a line `- Strength: required` before `- Confirmation:` in `$G/content/_repository/messaging-01.md`,
+  commit, and fetch again. Expected: the page is listed as content the import cannot read, naming a
+  line; storage is still listed. Undo the commit with `git -C "$G" reset -q --hard HEAD~1`.
+- **B9, B10.** `node scripts/catalog.mjs import-cite --dir "$D" --fact F3`, twice. Expected: the same
+  item both times, with `fact: "F3"`, the `SourceRepository`, the full commit and
+  `src/FareRules/Cache.cs` lines 3-40 and `CacheOptions.cs` lines 1-12. Then `--fact F2`: refused,
+  naming F3. `--fact F99`: refused.
+- **B11, B12, B22.** `node scripts/catalog.mjs new --kind technology --id fare-cache --title "Fare cache"`,
+  fill it in with strength Permitted and domain `integration`, and paste the F3 item under
+  `sources`. Run `node scripts/catalog.mjs build`, then `node scripts/catalog.mjs validate --only rules --base origin/main`.
+  Expected: passes. Shorten `sourceCommit` to 7 characters: fails, naming `sourceCommit`. Restore it,
+  change `path` to `pages/fares.md`: fails, naming `fact`. Restore it.
+- **B14.** Open `catalog/technologies/fare-cache.md`. Expected: an "Evidence of practice" block after
+  "Who to ask", naming example-org/fare-engine, the two files and lines, `07e5c3a` and F3.
+- **B13.** Commit, then `node scripts/catalog.mjs index --revision HEAD --repository jamiemitchellconsultants/architecture-catalog-template --out dist/semantic-index.json --embedder fake-test`.
+  Expected: `"formatVersion": "1.2.0"`, and the fare cache record's source has every fact field.
+  Deployed: `gh release download --repo jamiemitchellconsultants/architecture-catalog-template --pattern 'semantic-index.json' --dir /tmp/latest`;
+  expected the same version and a `fact: "F2"` source on `entry:managed-postgresql`.
+- **B17.** `node scripts/catalog.mjs propose --branch catalog/import-fares --route RepositoryImport --fetched "$D" --dry-run`.
+  Expected: an "Evidence of practice" section saying the facts did not set the strength, with F3
+  "confirmed by someone who knows the system".
+- **B18, B19.** Copy `scripts/catalog/fixtures/extract/v2/content` over `$G/content`, commit, fetch
+  again as `D2`, and run `node scripts/catalog.mjs import-compare --entry fare-cache --dir "$D2"`.
+  Expected: F3 superseded (lines-changed), replaced by F6 "ten minutes" at lines 3-44, with the
+  offer to cite it; `git status` unchanged. With only F1 cited: "has not changed since it was cited.
+  No pull request is needed."
+- **B20, B21.** Covered by the executable test only: import-cite refuses F4 and unknown facts, so a
+  citation of them has to be written by hand. Expected: F4 offered removal or keeping; F9 reported as
+  one that cannot be checked, naming storage-01.md.
+- **B3, B4, B7, B8, B15, B16.** With the agent, run the catalog-import skill on `$G` and ask for the
+  storage and identity topics. Expected: it drafts nothing from F2 or F4, naming them; says identity
+  found no answer; offers no strength and lists Integration among the first domains for a storage
+  fact only if its concerns match; asks for a mandate statement in your words if you choose
+  `Required`.
+- **B23.** Open `catalog/technologies/managed-postgresql.md`. Expected: a fact citation of
+  sample-org/booking-knowledge with its evidence block. Deployed: the same on `main`.
+- **Finish.** Discard every fetched folder with `import-fetch --discard`, then
+  `git switch - && git branch -D scratch/extract-walkthrough`.
+
+#### Quality attribute checks
+
+| Id | Kind of check | Expected |
+| --- | --- | --- |
+| Q1 | Executable (static) and inspection | The reader and import-cite import no network, process, Git or GitHub module; the walkthroughs reach no `SourceRepository`. |
+| Q2 | Executable | A page with an unknown line, or another commit, is refused whole, naming the line or the commits. |
+| Q3 | Executable | import-cite gives byte-identical output for the same fetch and fact. |
+| Q4 | Inspection | `git diff origin/main` over pre-existing tests changes only the index format version, 1.1.0 to 1.2.0, in five files. |
+
+#### Results
+
+| Id | Local walkthrough | Local executable | Deployed | Date | Who |
+| --- | --- | --- | --- | --- | --- |
+| B1, B2, B5, B6, B9–B14, B17–B21, B23 | Pending (Jamie) | Pass | Pending merge | 2026-12-17 | Claude (executable) |
+| B3, B4, B7, B8, B15, B16 | Pending (Jamie, with the agent) | Pass (skill text) | Not applicable | 2026-12-17 | Claude (executable) |
+| B22 | Pending (Jamie) | Pass | Pending merge | 2026-12-17 | Claude (executable) |
+| Q1, Q2, Q3 | — | Pass | Not applicable | 2026-12-17 | Claude |
+| Q4 | — | Inspection pass: five files, version lines only | Not applicable | 2026-12-17 | Claude |
