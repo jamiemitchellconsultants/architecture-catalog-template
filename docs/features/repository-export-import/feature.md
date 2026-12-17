@@ -401,13 +401,13 @@ summarised in plain language in
 | --- | --- | --- | --- | --- | --- |
 | B1, B2, B5, B6 | Pass | Pass | Not applicable | 2026-12-17 | Jamie (walkthrough), Claude (executable) |
 | B9, B10, B11, B12, B14 | Pass; the contract check passed on Jamie's Mac | Pass | Not applicable | 2026-12-17 | Jamie, Claude |
-| B13 | Pass (snapshot carries F3 and F1 with every field) | Pass | Pending merge | 2026-12-17 | Jamie, Claude |
+| B13 | Pass (snapshot carries F3 and F1 with every field) | Pass | Pass: release index-a375784 is at format 1.2.0, and its index and snapshot carry the sample's F2 citation | 2026-12-17 | Jamie, Claude |
 | B17, B18, B19 | Pass (F3 superseded by F6 and offered; F1 unchanged; nothing changed) | Pass | Not applicable | 2026-12-17 | Jamie, Claude |
 | B20, B21 | Executable only, as the walkthrough says | Pass | Not applicable | 2026-12-17 | Claude |
 | B3, B4, B7, B8, B15, B16 | Pass, with Claude Code on the re-exported extract: F2, F3, F4 skipped with replacements; identity gap named with what was examined; F1 offered as a source on managed-postgresql; Data and storage listed first; no strength suggested; Required asked for a mandate outside the extract | Pass (skill text) | Not applicable | 2026-12-17 | Jamie (walkthrough), Claude (executable) |
-| B22 | Pass (existing catalog validates unchanged in the walkthroughs) | Pass | Pending merge | 2026-12-17 | Jamie, Claude |
-| B23 | Pass (F2 cited, evidence block for sample-org/booking-service) | Pass | Pending merge | 2026-12-17 | Jamie, Claude |
+| B22 | Pass (existing catalog validates unchanged in the walkthroughs) | Pass | Pass: all 37 deployed tests, the earlier features' included, pass against index-a375784 | 2026-12-17 | Jamie, Claude |
+| B23 | Pass (F2 cited, evidence block for sample-org/booking-service) | Pass | Pass: main shows the sample entry's evidence block | 2026-12-17 | Jamie, Claude |
 | Q1, Q2, Q3 | — | Pass | Not applicable | 2026-12-17 | Claude |
 | Q4 | — | Inspection pass: five files, version lines only | Not applicable | 2026-12-17 | Claude |
 
-Jamie approved the plain-language summary of the executable tests on 2026-12-17.
+Jamie approved the plain-language summary of the executable tests on 2026-12-17. The deployed layer (`npm run acceptance:deployed`, 37 tests, all passing) was run by Jamie on 2026-12-17 against release `index-a375784`, published from the build merge.
