@@ -406,7 +406,7 @@ summarised in plain language in
 | B20, B21 | Executable only, as the walkthrough says | Pass | Not applicable | 2026-12-17 | Claude |
 | B3, B4, B7, B8, B15, B16 | Pass, with Claude Code on the re-exported extract: F2, F3, F4 skipped with replacements; identity gap named with what was examined; F1 offered as a source on managed-postgresql; Data and storage listed first; no strength suggested; Required asked for a mandate outside the extract | Pass (skill text) | Not applicable | 2026-12-17 | Jamie (walkthrough), Claude (executable) |
 | B22 | Pass (existing catalog validates unchanged in the walkthroughs) | Pass | Pending merge | 2026-12-17 | Jamie, Claude |
-| B23 | Pending | Pass | Pending merge | 2026-12-17 | Claude (executable) |
+| B23 | Pass (F2 cited, evidence block for sample-org/booking-service) | Pass | Pending merge | 2026-12-17 | Jamie, Claude |
 | Q1, Q2, Q3 | — | Pass | Not applicable | 2026-12-17 | Claude |
 | Q4 | — | Inspection pass: five files, version lines only | Not applicable | 2026-12-17 | Claude |
 
