@@ -358,13 +358,16 @@ summarised in plain language in
   change `path` to `pages/fares.md`: fails, naming `fact`. Restore it.
 - **B14.** Open `catalog/technologies/fare-cache.md`. Expected: an "Evidence of practice" block after
   "Who to ask", naming example-org/fare-engine, the two files and lines, `07e5c3a` and F3.
-- **B13.** Commit, then `node scripts/catalog.mjs index --revision HEAD --repository jamiemitchellconsultants/architecture-catalog-template --out dist/semantic-index.json --embedder fake-test`.
-  Expected: `"formatVersion": "1.2.0"`, and the fare cache record's source has every fact field.
-  Deployed: `gh release download --repo jamiemitchellconsultants/architecture-catalog-template --pattern 'semantic-index.json' --dir /tmp/latest`;
-  expected the same version and a `fact: "F2"` source on `entry:managed-postgresql`.
-- **B17.** `node scripts/catalog.mjs propose --branch catalog/import-fares --route RepositoryImport --fetched "$D" --dry-run`.
+- **B13.** Cite F1 as well, run `build`, commit, then
+  `node scripts/catalog.mjs snapshot --revision HEAD --repository jamiemitchellconsultants/architecture-catalog-template --out /tmp/catalog-snapshot.json`.
+  Expected: the fare cache entry's sources carry F3 and F1, each with the `SourceRepository`, the full
+  commit and its files and lines. The index's format version, 1.2.0, is checked by the executable
+  test locally and by the deployed layer. Deployed: `gh release download --repo jamiemitchellconsultants/architecture-catalog-template --pattern 'semantic-index.json' --dir /tmp/latest`;
+  expected `"formatVersion": "1.2.0"` and a `fact: "F2"` source on `entry:managed-postgresql`.
+- **B17.** `node scripts/catalog.mjs propose --branch scratch/extract-walkthrough --base feature/repository-export-import/build --route RepositoryImport --fetched "$D" --dry-run`.
+  (`--base` is needed only before the build merges: propose accepts a branch whose commits change nothing outside `catalog/`.)
   Expected: an "Evidence of practice" section saying the facts did not set the strength, with F3
-  "confirmed by someone who knows the system".
+  "confirmed by someone who knows the system" and F1 "not confirmed by anyone who knows the system".
 - **B18, B19.** Copy `scripts/catalog/fixtures/extract/v2/content` over `$G/content`, commit, fetch
   again as `D2`, and run `node scripts/catalog.mjs import-compare --entry fare-cache --dir "$D2"`.
   Expected: F3 superseded (lines-changed), replaced by F6 "ten minutes" at lines 3-44, with the
@@ -396,8 +399,13 @@ summarised in plain language in
 
 | Id | Local walkthrough | Local executable | Deployed | Date | Who |
 | --- | --- | --- | --- | --- | --- |
-| B1, B2, B5, B6, B9–B14, B17–B21, B23 | Pending (Jamie) | Pass | Pending merge | 2026-12-17 | Claude (executable) |
+| B1, B2, B5, B6 | Pass | Pass | Not applicable | 2026-12-17 | Jamie (walkthrough), Claude (executable) |
+| B9, B10, B11, B12, B14 | Pass; the contract check passed on Jamie's Mac | Pass | Not applicable | 2026-12-17 | Jamie, Claude |
+| B13 | Pass (snapshot carries F3 and F1 with every field) | Pass | Pending merge | 2026-12-17 | Jamie, Claude |
+| B17, B18, B19 | Pass (F3 superseded by F6 and offered; F1 unchanged; nothing changed) | Pass | Not applicable | 2026-12-17 | Jamie, Claude |
+| B20, B21 | Executable only, as the walkthrough says | Pass | Not applicable | 2026-12-17 | Claude |
 | B3, B4, B7, B8, B15, B16 | Pending (Jamie, with the agent) | Pass (skill text) | Not applicable | 2026-12-17 | Claude (executable) |
-| B22 | Pending (Jamie) | Pass | Pending merge | 2026-12-17 | Claude (executable) |
+| B22 | Pass (existing catalog validates unchanged in the walkthroughs) | Pass | Pending merge | 2026-12-17 | Jamie, Claude |
+| B23 | Pending | Pass | Pending merge | 2026-12-17 | Claude (executable) |
 | Q1, Q2, Q3 | — | Pass | Not applicable | 2026-12-17 | Claude |
 | Q4 | — | Inspection pass: five files, version lines only | Not applicable | 2026-12-17 | Claude |
