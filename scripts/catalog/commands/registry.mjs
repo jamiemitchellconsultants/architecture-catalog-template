@@ -8,6 +8,7 @@ export const SUBCOMMANDS = {
   build: () => import("./build.mjs"),
   "check-urls": () => import("./check-urls.mjs"),
   "contract-check": () => import("./contract-check.mjs"),
+  "import-cite": () => import("./import-cite.mjs"),
   "import-compare": () => import("./import-compare.mjs"),
   "import-fetch": () => import("./import-fetch.mjs"),
   index: () => import("./index.mjs"),
