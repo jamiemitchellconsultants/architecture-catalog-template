@@ -8,8 +8,14 @@
 :GroupRepository a owl:Class ;
     rdfs:subClassOf kit:ExternalSystem ;
     rdfs:label "GroupRepository" ;
-    kit:whatItIs "The Git repository of one import group, outside this one: a set of Confluence pages and spaces, typically everything the organisation has written about one subject such as one application or system, that confluence-ontology-import has imported once." ;
-    rdfs:comment "The catalog's only route to that knowledge. There are many. Each holds the exported pages as Markdown, the group's owner team's reviewed vocabulary and, optionally, a knowledge graph citing those pages. Each stays living after its import and is maintained by pull request, so it may carry hand edits. A maintainer names one, and an agent reads it with the maintainer's own access and proposes catalog entries from the architecture and tooling information it finds. The catalog sets no required layout, runs none of the populating tool's code, and never contacts Confluence." .
+    kit:whatItIs "The Git repository of one import group, outside this one, made by confluence-ontology-import for one subject such as one application or system: a set of Confluence pages and spaces imported once, an extract of one SourceRepository's as-built architecture, or both." ;
+    rdfs:comment "The catalog's only route to that knowledge. There are many. Each holds the exported pages as Markdown, any ExtractPage files under content/_repository/ with their own manifest, the group's owner team's reviewed vocabulary and, optionally, a knowledge graph citing those pages. Each stays living after its import and is maintained by pull request, so it may carry hand edits. A maintainer names one, and an agent reads it with the maintainer's own access and proposes catalog entries from the architecture and tooling information it finds. The catalog sets no required layout, runs none of the populating tool's code, and never contacts Confluence." .
+
+:SourceRepository a owl:Class ;
+    rdfs:subClassOf kit:ExternalSystem ;
+    rdfs:label "SourceRepository" ;
+    kit:whatItIs "A code repository whose as-built architecture confluence-ontology-import has examined at a pinned commit and published as ExtractPage files in a GroupRepository." ;
+    rdfs:comment "The catalog never reads, clones or contacts it. It knows it only by the name, commit, paths and lines that an ExtractedFact cites, and cites them in turn so that a reviewer can follow a claim back to the code. What it uses is evidence of practice, never a mandate." .
 
 :CatalogContract a owl:Class ;
     rdfs:subClassOf kit:ExternalSystem ;
@@ -71,7 +77,29 @@
     rdfs:subClassOf kit:Entity ;
     rdfs:label "DraftEntry" ;
     rdfs:comment "A new or changed CatalogEntry proposed in an open pull request and not yet approved. Every ContributionRoute produces one." ;
-    kit:invariant "produced by RepositoryImport or StructuredAuthoring cites the sources it drew on, where they are available, as SourceCitation entries; one produced by RepositoryImport cites the repository, the paths and the revision it read." .
+    kit:invariant "produced by RepositoryImport or StructuredAuthoring cites the sources it drew on, where they are available, as SourceCitation entries; one produced by RepositoryImport cites the repository, the paths and the revision it read, and for each ExtractedFact it drew on, the fact and the SourceRepository, commit, paths and lines behind it." ;
+    kit:invariant "takes its GuidanceStrength from the maintainer, never from an ExtractedFact." .
+
+:ExtractPage a owl:Class ;
+    rdfs:subClassOf kit:Entity ;
+    rdfs:label "ExtractPage" ;
+    kit:hasProperty "repository" ;
+    kit:hasProperty "commit" ;
+    kit:hasProperty "topic" ;
+    kit:hasProperty "page" ;
+    rdfs:comment "One Markdown page of a GroupRepository's extract, under content/_repository/, holding the ExtractedFact blocks for one architecture topic of one SourceRepository at one commit, and the topic's knowledge gap on its first page. Its format is closed and is defined by confluence-ontology-import; the catalog reads it and never writes it." ;
+    kit:invariant "states that it is evidence of practice and not a recommendation, and has nowhere to hold a strength or a rating." .
+
+:ExtractedFact a owl:Class ;
+    rdfs:subClassOf kit:Entity ;
+    rdfs:label "ExtractedFact" ;
+    kit:hasProperty "id" ;
+    kit:hasProperty "statement" ;
+    kit:hasProperty "citations" ;
+    kit:hasProperty "confirmation" ;
+    kit:hasProperty "superseded" ;
+    rdfs:comment "One statement on an ExtractPage about what a SourceRepository contained or declared, with an id such as F12 that is never reused, and the paths, commit and lines it rests on. A superseded fact keeps its block and names any replacement." ;
+    kit:invariant "is in force unless it is superseded; a DraftEntry draws only on facts in force." .
 
 :ApplicabilityVocabulary a owl:Class ;
     rdfs:subClassOf kit:Entity ;
@@ -116,7 +144,12 @@
     kit:hasProperty "revision" ;
     kit:hasProperty "confluencePageId" ;
     kit:hasProperty "confluenceVersion" ;
-    rdfs:comment "A reference to the material an entry drew on: a path in a GroupRepository at a revision, with the original Confluence page id and version where the repository records them, or an external reference with its title and URL." .
+    kit:hasProperty "fact" ;
+    kit:hasProperty "sourceRepository" ;
+    kit:hasProperty "sourceCommit" ;
+    kit:hasProperty "sourceLocations" ;
+    rdfs:comment "A reference to the material an entry drew on: a path in a GroupRepository at a revision, with the original Confluence page id and version where the repository records them, or an external reference with its title and URL. A citation of an ExtractPage also names the ExtractedFact, its SourceRepository, the full commit, and each path and line range the fact rests on; it is evidence of practice and never sets or suggests a GuidanceStrength." ;
+    kit:invariant "cites an ExtractPage exactly when it names a fact, and then names the fact's SourceRepository, commit and every path and line range it rests on." .
 
 :ApplicabilityTag a owl:Class ;
     rdfs:subClassOf kit:ValueObject ;
@@ -265,6 +298,18 @@
     rdfs:range :SourceCitation ;
     rdfs:label "citesSource" ;
     kit:cardinality "1 → 0..many" .
+
+:containsFact a owl:ObjectProperty ;
+    rdfs:domain :ExtractPage ;
+    rdfs:range :ExtractedFact ;
+    rdfs:label "containsFact" ;
+    kit:cardinality "1 → 0..many" .
+
+:citesFact a owl:ObjectProperty ;
+    rdfs:domain :SourceCitation ;
+    rdfs:range :ExtractedFact ;
+    rdfs:label "citesFact" ;
+    kit:cardinality "0..many → 0..1" .
 
 :definesTag a owl:ObjectProperty ;
     rdfs:domain :ApplicabilityVocabulary ;
