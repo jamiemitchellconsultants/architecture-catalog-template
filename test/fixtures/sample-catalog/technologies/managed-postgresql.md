@@ -21,6 +21,15 @@ applicability:
 sources:
   - title: PostgreSQL documentation
     url: https://www.postgresql.org/docs/
+  - repository: sample-org/booking-knowledge
+    path: content/_repository/storage-01.md
+    revision: 5e1a9c3d7b2f4e6a8c0d1b3f5a7e9c2d4b6f8a01
+    fact: F2
+    sourceRepository: https://github.com/sample-org/booking-service
+    sourceCommit: 9b7d5f3a1c8e6b4d2f0a9c7e5b3d1f8a6c4e2b09
+    sourceLocations:
+      - path: infra/database.tf
+        lines: [4, 27]
 ---
 
 <!-- catalog:generated:who-to-ask:start -->
