@@ -13,7 +13,7 @@ import { indexValidator } from "./schema.mjs";
 import { byKey } from "./order.mjs";
 
 /** The format version this builder writes. */
-export const FORMAT_VERSION = "1.1.0";
+export const FORMAT_VERSION = "1.2.0";
 
 /**
  * Copies the ApplicabilityVocabulary into the index's catalog block (B4, ADR 0007).
@@ -66,7 +66,8 @@ export function fileLink(repository, revision, path) {
  * Copies an entry's sources into its record, every field in full (B59).
  * @param {unknown} sources  The entry's sources, as its frontmatter gives them.
  * @returns {object[]} One item for each citation: a repository citation with repository, path,
- *   revision, title, confluencePageId and confluenceVersion, or an external reference with title
+ *   revision, title, confluencePageId, confluenceVersion and, for a citation of an ExtractedFact,
+ *   fact, sourceRepository, sourceCommit and sourceLocations (B13), or an external reference with title
  *   and url, each field the entry gives, its value unchanged, in that order. Items that are not
  *   objects, and fields that belong to neither shape, are left out; the citations rule fails both.
  */

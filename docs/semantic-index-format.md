@@ -19,6 +19,10 @@ know: treat it as guidance of unknown strength rather than refusing the index.
 Format 1.1.0 added `catalog.vocabulary`, each domain record's `concerns`, and the strength
 `Required`. A 1.0.0 index has none of them, and is still valid against this schema.
 
+Format 1.2.0 added four optional fields to a repository citation that cites an `ExtractedFact`:
+`fact`, `sourceRepository`, `sourceCommit` and `sourceLocations`. A 1.1.0 index has none of them,
+and is still valid against this schema.
+
 ## Top-level fields
 
 | Field | Type | Meaning |
@@ -77,11 +81,17 @@ Each item of `sources` is either an external reference or a path in a group repo
 | `revision` | text | The repository revision read. |
 | `confluencePageId` | text | The original page's id, where the repository records it. |
 | `confluenceVersion` | number or text | The original page's version, where the repository records it. |
+| `fact` | text | From 1.2.0. The `ExtractedFact` cited, such as `F12`, when `path` is an `ExtractPage` under `content/_repository/`. |
+| `sourceRepository` | text | From 1.2.0. The `SourceRepository` the fact describes. |
+| `sourceCommit` | text | From 1.2.0. The full commit of the `SourceRepository` the fact was read at. |
+| `sourceLocations` | list | From 1.2.0. Each path in the `SourceRepository` the fact rests on, with `lines`, its first and last line. |
 
 Every citation the entry gives is in its record, with every field the entry gives for it and the
 value unchanged, so the record shows the same sources as the entry's own file (B59). To find every
 entry that drew on one group repository, select the entry records with a `sources` item whose
-`repository` is that repository. The catalog records sources; it does not judge them.
+`repository` is that repository. The catalog records sources; it does not judge them. A citation
+with a `fact` is evidence of practice: what a `SourceRepository` contained, never a recommendation,
+and never the reason for an entry's `strength`.
 
 ## Domain records
 
@@ -150,7 +160,7 @@ contract's check, and the release description names the commit of the check that
 
 ```json
 {
-  "formatVersion": "1.1.0",
+  "formatVersion": "1.2.0",
   "catalogRevision": "0123456789abcdef0123456789abcdef01234567",
   "repository": "example-org/architecture-catalog",
   "generatedAt": "2026-12-05T10:00:00.000Z",

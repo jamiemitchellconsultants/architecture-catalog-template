@@ -62,7 +62,21 @@
         "path": { "type": "string" },
         "revision": { "type": "string" },
         "confluencePageId": { "type": "string" },
-        "confluenceVersion": { "type": ["integer", "string"] }
+        "confluenceVersion": { "type": ["integer", "string"] },
+        "fact": { "type": "string" },
+        "sourceRepository": { "type": "string" },
+        "sourceCommit": { "type": "string" },
+        "sourceLocations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": { "type": "string" },
+              "lines": { "type": "array", "items": { "type": "integer" }, "minItems": 2, "maxItems": 2 }
+            },
+            "required": ["path", "lines"]
+          }
+        }
       },
       "anyOf": [{ "required": ["title", "url"] }, { "required": ["repository", "path", "revision"] }]
     },

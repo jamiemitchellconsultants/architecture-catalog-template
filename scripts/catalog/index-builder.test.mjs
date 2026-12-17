@@ -35,7 +35,7 @@ test("B12: the index names its revision and holds one record for every entry and
   const repo = gitRepoWith(threeConsiderations());
   const index = await indexAt(repo, repo.first);
   assert.equal(index.catalogRevision, repo.first);
-  assert.equal(index.formatVersion, "1.1.0");
+  assert.equal(index.formatVersion, "1.2.0");
   assert.deepEqual(index.records.map((r) => r.key), ["entry:circuit-breaker", "entry:legacy-esb", "domain:integration"]);
   assert.deepEqual(index.vectorSets, []);
   assert.equal(index.catalog.contactRoute, "Raise an issue in the catalog repository");
