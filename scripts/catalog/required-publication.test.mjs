@@ -16,9 +16,9 @@ function oneOfEach() {
   return files;
 }
 
-test("B23: a Required entry reaches the index as Required, at format 1.1.0, and the index matches its schema", async () => {
+test("B23: a Required entry reaches the index as Required, at format 1.2.0, and the index matches its schema", async () => {
   const index = await fakeIndex(oneOfEach());
-  assert.equal(index.formatVersion, "1.1.0");
+  assert.equal(index.formatVersion, "1.2.0");
   assert.equal(index.records.find((r) => r.key === "entry:at-required").strength, "Required");
   assert.deepEqual(checkIndex(index, { pathExists: () => true }), []);
 });

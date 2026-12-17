@@ -13,6 +13,7 @@ import { UsageError } from "./cli.mjs";
 import { git, pathExistsAt } from "./git.mjs";
 import { FILES } from "./paths.mjs";
 import { byKey } from "./order.mjs";
+import { EXTRACT_DIR, extractSummary, readExtract } from "./extract.mjs";
 
 /** Every fetched folder's name starts with this, and only such folders are ever discarded. */
 export const IMPORT_PREFIX = "catalog-import-";
@@ -70,7 +71,10 @@ export const DEFAULT_UNREADABLE_MARKERS = Object.freeze(["not converted", "unsup
  *   repository is to be read.
  * @property {string[]} missing   The named paths that do not exist at the revision.
  * @property {UnreadableContent[]} unreadable  The files among the paths to read that the import
- *   cannot read, sorted by path (B58).
+ *   cannot read, sorted by path (B58), including any part of an extract the reader refused (B5, B6).
+ * @property {NonNullable<ReturnType<typeof extractSummary>>} [extract]  The code extract the repository holds
+ *   under content/_repository/, summarised (B1); absent when it holds none, its manifest was refused,
+ *   or the named paths leave it out.
  */
 
 /** A GitHub repository named as owner/name. */
@@ -273,6 +277,16 @@ export function findUnreadable(dir, paths, markers) {
 }
 
 /**
+ * Whether the paths to read take in the extract: the whole repository, or a path that is
+ * content/_repository/, a folder holding it, or a file in it.
+ * @param {string[]} paths  The named paths that exist; empty for the whole repository.
+ * @returns {boolean}
+ */
+export function readsExtract(paths) {
+  return paths.length === 0 || paths.some((path) => path === EXTRACT_DIR || EXTRACT_DIR.startsWith(`${path}/`) || path.startsWith(`${EXTRACT_DIR}/`));
+}
+
+/**
  * Clones the named repository into a new folder under tmpRoot and pins one revision.
  * @param {{repository: string, revision?: string, paths?: string[], cwd: string, tmpRoot?: string, markers?: RegExp[]}} input
  *   repository as resolveRepository takes it; revision to pin (default the default branch's
@@ -313,8 +327,16 @@ export function fetchRepository({ repository, revision, paths = [], cwd, tmpRoot
   const found = named.filter((path) => pathExistsAt(pinned, path, dir));
   const missing = named.filter((path) => !found.includes(path));
   if (named.length > 0 && found.length === 0) fail(`none of the named paths exists in ${name} at ${pinned}: ${missing.join(", ")}`);
+  const unreadable = findUnreadable(dir, found, markers);
+  let extract = null;
+  if (readsExtract(found)) {
+    const read = readExtract(dir);
+    extract = extractSummary(read);
+    unreadable.push(...read.problems.filter((problem) => !unreadable.some((item) => item.path === problem.path)));
+    unreadable.sort(byKey((item) => item.path));
+  }
   /** @type {ImportManifest} */
-  const manifest = { repository: name, url, revision: pinned, dir, paths: found, missing, unreadable: findUnreadable(dir, found, markers) };
+  const manifest = { repository: name, url, revision: pinned, dir, paths: found, missing, unreadable, ...(extract ? { extract } : {}) };
   writeFileSync(join(dir, MANIFEST_PATH), `${JSON.stringify(manifest, null, 2)}\n`);
   return manifest;
 }
@@ -365,6 +387,18 @@ export function formatFetch(manifest) {
   if (unreadable.length > 0) {
     const files = unreadable.length === 1 ? "1 file" : `${unreadable.length} files`;
     lines.push(`Cannot read ${files}; make no claim that depends on them:`, ...unreadable.map(({ path, reason }) => `  ${path}: ${reason}`));
+  }
+  if (manifest.extract) {
+    const { sourceRepository, sourceCommit, pages } = manifest.extract;
+    lines.push(
+      `Code extract of ${sourceRepository} at ${sourceCommit}: evidence of practice, never a recommendation or a strength.`,
+      ...pages.map(({ path, topic, inForce, superseded, gap }) => {
+        const facts = `${inForce} ${inForce === 1 ? "fact" : "facts"} in force`;
+        const extra = [superseded > 0 ? `${superseded} superseded` : "", gap ? "a knowledge gap" : ""].filter(Boolean).join(", ");
+        return `  ${path} (${topic}): ${facts}${extra ? `; ${extra}` : ""}`;
+      }),
+      `Cite a fact with: node scripts/catalog.mjs import-cite --dir ${manifest.dir} --fact <id>`,
+    );
   }
   lines.push(`Read only that folder. When the import is finished, run: node scripts/catalog.mjs import-fetch --discard ${manifest.dir}`);
   return `${lines.join("\n")}\n`;

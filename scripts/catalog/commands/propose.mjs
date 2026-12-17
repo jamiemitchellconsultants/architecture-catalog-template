@@ -13,7 +13,8 @@ import { EXIT, parseOptions, UsageError } from "../cli.mjs";
 import { computeFingerprint, git } from "../git.mjs";
 import { loadCatalog } from "../model.mjs";
 import { CATALOG_DIR, classifyPath } from "../paths.mjs";
-import { citationsOf, confirmationLine, parseUnreadable, renderDescription, ROUTES } from "../pr-description.mjs";
+import { citationsOf, confirmationLine, evidenceOf, parseUnreadable, renderDescription, ROUTES } from "../pr-description.mjs";
+import { findFact, readExtract } from "../extract.mjs";
 import { formatFindings } from "../report.mjs";
 import { gitSource, workingTreeSource } from "../sources.mjs";
 import { validateCatalog } from "../validate.mjs";
@@ -80,7 +81,8 @@ export function defaultTitle(entries) {
  *   allows the catalog's readers to read what was taken; --unreadable-file <file>, JSON listing for
  *   each draft entry's id the content the import could not read, as parseUnreadable describes;
  *   --mandate-file <file>, the statement, from the maintainer or a cited source, that a Required
- *   entry's choice is mandatory, which the description quotes (B25);
+ *   entry's choice is mandatory, which the description quotes (B25); --fetched <folder>, the folder
+ *   import-fetch made, from which the description shows whether each cited fact was confirmed (B17);
  *   --dry-run, which stops after validation, on the current branch, and prints the description.
  * @param {import("../types.mjs").Io} io
  * @returns {Promise<number>} EXIT.OK when the pull request is open (or the dry run passed);
@@ -100,6 +102,7 @@ export async function run(argv, io) {
     "confirmation-file": { type: "string" },
     "mandate-file": { type: "string" },
     "unreadable-file": { type: "string" },
+    fetched: { type: "string" },
     "dry-run": { type: "boolean", default: false },
   });
   if (!values.branch) throw new UsageError("--branch <name> is required, for example --branch catalog/add-retry-with-backoff");
@@ -176,8 +179,14 @@ export async function run(argv, io) {
   }
   const unreadable = entries.filter((entry) => unreadableById.has(entry.id)).map((entry) => ({ id: entry.id, title: entry.title, items: unreadableById.get(entry.id) }));
   const citations = citationsOf(files);
+  const extract = values.fetched === undefined ? null : readExtract(resolve(io.cwd, values.fetched));
+  const confirmed = (citation) => {
+    const found = extract === null ? null : findFact(extract, String(citation.fact));
+    return found === null || found.page.commit !== citation.sourceCommit ? null : found.fact.confirmation !== null;
+  };
+  const evidence = evidenceOf(entries, files, confirmed);
   const title = values.title ?? defaultTitle(entries);
-  const describe = (fingerprint) => renderDescription({ route: values.route, entries, citations, fingerprint, confirmation, unreadable, mandate });
+  const describe = (fingerprint) => renderDescription({ route: values.route, entries, citations, fingerprint, confirmation, unreadable, mandate, evidence });
   if (values["dry-run"]) {
     io.stdout(`\nTitle: ${title}\n\n${describe(null)}\nDry run: nothing was committed or pushed.\n`);
     return EXIT.OK;

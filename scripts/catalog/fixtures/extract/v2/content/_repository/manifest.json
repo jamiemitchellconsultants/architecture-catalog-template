@@ -1,0 +1,47 @@
+{
+  "changes": [],
+  "disagreements": [],
+  "evidenceNotFound": [
+    "reviewed-architecture",
+    "declared-configuration",
+    "code"
+  ],
+  "nextFact": 7,
+  "ontology": null,
+  "paths": [],
+  "rules": [
+    {
+      "include": "**"
+    }
+  ],
+  "schemaVersion": 1,
+  "searches": [
+    {
+      "fact": "F5",
+      "found": true,
+      "names": [
+        "fare-changed"
+      ]
+    }
+  ],
+  "source": {
+    "commit": "1d2c3b4a5f6e7d8c9b0a1d2c3b4a5f6e7d8c9b0a",
+    "previousCommit": "07e5c3a18f6d4b2907e5c3a18f6d4b2907e5c3a1",
+    "revision": "main",
+    "url": "https://github.com/example-org/fare-engine"
+  },
+  "totals": {
+    "excluded": 0,
+    "exported": 0,
+    "failed": 0,
+    "matched": 0,
+    "unmatched": 0,
+    "unsupported": 0,
+    "unused": 0
+  },
+  "unmatched": [],
+  "versions": {
+    "scanner": 1,
+    "topics": 1
+  }
+}

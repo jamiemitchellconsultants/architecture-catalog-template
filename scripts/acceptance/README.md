@@ -204,3 +204,28 @@ CATALOG_MODEL_DIR=.cache/model node --test --test-concurrency=1 scripts/acceptan
 ```bash
 npm run acceptance:deployed
 ```
+
+## Feature #44: Repository export import
+
+This section summarises, in plain language, every executable acceptance test and quality attribute check for Repository export import (feature #44), for the person acting as user to review and approve. The walkthroughs and results are in the User section of [feature.md](../../docs/features/repository-export-import/feature.md#user-runbook-user-guide-and-acceptance).
+
+- **Local** tests live in `repository-export-import.acceptance.mjs`. Each makes a temporary clone of the approved catalog and a local `GroupRepository` holding a Confluence page and the code extract fixtures that confluence-ontology-import's renderer wrote. They then run the catalog commands as a maintainer's agent does. Nothing reaches GitHub or a `SourceRepository`; propose runs as a dry run.
+- **Deployed** tests live at the end of `deployed.acceptance.mjs`. They only read the template's latest release and its `main` branch with your own gh sign-in, and `init-catalog` removes them.
+
+| Id | Runs | What it checks | Not checked |
+| --- | --- | --- | --- |
+| B1 | Local | Fetching the group repository reports the `SourceRepository`, the commit it was read at, and each extract page with its topic, its facts in force, any superseded facts and any knowledge gap, and how to cite a fact. | — |
+| B2 | Local | Fetching only the Confluence pages reports no extract and records none, as before this feature. | — |
+| B5, B6, Q2 | Local | A page with a strength line added is refused, naming the line; a page whose header names another commit is refused, naming both commits. Both are listed as content the import cannot read, and the other page is still read. | — |
+| B9, B10, Q3 | Local | `import-cite` for F3 prints the group repository, page, pinned revision, fact, `SourceRepository`, commit and both cited files with their lines, the same both times it runs. It refuses F2 (superseded, naming F3), F4 (superseded, nothing replaces it) and F99 (no such fact). | — |
+| B11, B12, B22 | Local | The approved catalog passes the check unchanged. An entry with the pasted F3 citation passes. A shortened commit, a missing location list, and the fact fields on a citation of a Confluence page each fail, naming the field. | — |
+| B13, B14 | Local, Deployed | Locally, the entry's generated text shows an "Evidence of practice" block naming the `SourceRepository`, file, lines, short commit and fact; the index is at format 1.2.0 and holds the citation with every field; the snapshot builds. Deployed, the latest release's index is at 1.2.0 and the index and snapshot carry the sample's F2 citation, and the sample entry on `main` shows its block. | The contract check itself, which this cloud session cannot run (it needs npx). |
+| B17 | Local | A dry-run pull request description for a draft citing F3 and F1 has an "Evidence of practice" section saying the facts did not set the entry's strength, with F3 confirmed and F1 not confirmed. | — |
+| B18 | Local | After a re-export moves every commit, an entry citing F1 and F5, which did not change, is reported unchanged with no pull request needed, and nothing in the clone changes. | — |
+| B19 | Local | An entry citing F3, superseded in the re-export, shows the cause and reason, F6 with its statement and lines, and the offer to cite it, and nothing changes. | — |
+| B20 | Local | An entry citing F4, which nothing replaces, is offered removal or keeping, and nothing changes. | — |
+| B21 | Local | An entry citing F9, which no page holds, is reported as one that cannot be checked, naming the page it was expected on. | — |
+| B3, B4, B7, B8, B15, B16 | Local | The catalog-import skill says to draw only on facts in force and name skipped superseded facts, to draft nothing from a knowledge gap, to refer to an existing entry rather than duplicate it, to list domains matching the facts' topic first, never to propose or default a strength from a fact, and never to quote an extract page as a mandate. | What an agent actually does with the skill; the walkthroughs cover that with a person. |
+| B23 | Local, Deployed | The sample's managed PostgreSQL entry is sample content, so `init-catalog` removes it, and it cites fact F2 of an invented group repository and `SourceRepository`. | — |
+| Q1 | Local | The extract reader and `import-cite` import no network or process module and no Git or GitHub helper, so only `import-fetch`'s existing clone touches Git. | — |
+| Q4 | Inspection | Only the index format version changes in existing tests (see 05-acceptance in feature.md). | — |

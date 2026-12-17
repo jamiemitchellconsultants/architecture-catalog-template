@@ -291,3 +291,29 @@ test("#13 B31: the published catalog's name and contact route say it is an inven
   assert.match(snapshot.name, /invented/i);
   assert.match(snapshot.contact, /invented/i);
 });
+
+/** The SampleCatalog entry that cites an extract fact (feature #44, B23). */
+const FACT_ENTRY = "managed-postgresql";
+
+test("#44 B13, B22: the latest release's index is at format 1.2.0 and, with its snapshot, carries the sample's fact citation with every field", { skip }, () => {
+  const { snapshot, index } = latestSnapshotAndIndex();
+  assert.equal(index.formatVersion, "1.2.0");
+  const record = index.records.find((item) => item.key === `entry:${FACT_ENTRY}`);
+  assert.ok(record, `the index holds entry:${FACT_ENTRY}`);
+  const citation = record.sources.find((source) => Object.hasOwn(source, "fact"));
+  assert.ok(citation, "the entry's record has a fact citation");
+  assert.equal(citation.fact, "F2");
+  assert.match(citation.path, /^content\/_repository\//);
+  assert.match(citation.sourceCommit, /^[0-9a-f]{40}$/);
+  assert.ok(citation.sourceLocations.length > 0);
+  const entry = snapshot.entries.find((item) => item.id === FACT_ENTRY);
+  assert.deepEqual(entry.sources.find((source) => source.fact === "F2"), citation);
+});
+
+test("#44 B14, B23: on main, the sample entry citing a fact shows its evidence of practice block", { skip }, () => {
+  const file = api(`repos/${DEPLOYED_REPOSITORY}/contents/catalog/technologies/${FACT_ENTRY}.md?ref=main`);
+  const text = Buffer.from(file.content, "base64").toString("utf8");
+  assert.match(text, /Evidence of practice/);
+  assert.match(text, /sample-org\/booking-service/);
+  assert.match(text, /F2/);
+});
