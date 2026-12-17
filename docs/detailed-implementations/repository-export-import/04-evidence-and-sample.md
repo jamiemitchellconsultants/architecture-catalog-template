@@ -432,10 +432,15 @@ test("B23: the SampleCatalog shows one entry citing a fact from an invented grou
 ## Build handoff
 
 When Task 11 is pushed, run `npm run acceptance` and treat its result as increment 01 describes.
-Then tick the build criteria on feature #44 and post the handoff to the user phase:
+Then tick each build criterion in the [Dev] Build section of feature #44 with
+`node scripts/feature.mjs tick --feature 44 --phase dev-build --text "<the criterion's text>"`, and post the
+handoff to the user phase:
 
 ```bash
-node scripts/feature.mjs handoff --feature 44 --from dev-build --to user --body "Build complete: increments 01-04, B1-B23, on feature/repository-export-import/build. Next: feature-user writes the runbook, user guide and acceptance and opens the build pull request."
+cat > .git/handoff.md <<'END'
+Build complete: increments 01-04, B1-B23, on feature/repository-export-import/build. Next: feature-user writes the runbook, user guide and acceptance and opens the build pull request.
+END
+node scripts/feature.mjs handoff --feature 44 --body-file .git/handoff.md
 ```
 
 Then stop.

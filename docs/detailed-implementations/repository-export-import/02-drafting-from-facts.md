@@ -922,7 +922,10 @@ When Task 7 is pushed, run `npm run acceptance` and treat its result as incremen
 Then post the handoff on feature #44:
 
 ```bash
-node scripts/feature.mjs handoff --feature 44 --from dev-build --to dev-build --body "Increment 02 (drafting from facts) is built: B3, B4, B7, B8, B15, B16, B17. Next: increment 03, re-import (Tasks 8-9)."
+cat > .git/handoff.md <<'END'
+Increment 02 (drafting from facts) is built: B3, B4, B7, B8, B15, B16, B17. Next: increment 03, re-import (Tasks 8-9).
+END
+node scripts/feature.mjs handoff --feature 44 --body-file .git/handoff.md
 ```
 
 Then stop. The next session starts at [03](03-re-import.md).

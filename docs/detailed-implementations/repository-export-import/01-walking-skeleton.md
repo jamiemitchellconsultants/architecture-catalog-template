@@ -2481,7 +2481,10 @@ tests B25 and B13/B33 fail on `main` too. Any other failure is this increment's 
 the handoff on feature #44:
 
 ```bash
-node scripts/feature.mjs handoff --feature 44 --from dev-build --to dev-build --body "Increment 01 (walking skeleton) is built: B1, B2, B5, B6, B9, B10, B11, B12, B13, B22. Next: increment 02, drafting from facts (Tasks 6-7)."
+cat > .git/handoff.md <<'END'
+Increment 01 (walking skeleton) is built: B1, B2, B5, B6, B9, B10, B11, B12, B13, B22. Next: increment 02, drafting from facts (Tasks 6-7).
+END
+node scripts/feature.mjs handoff --feature 44 --body-file .git/handoff.md
 ```
 
 Then stop. The next session starts at [02](02-drafting-from-facts.md).
