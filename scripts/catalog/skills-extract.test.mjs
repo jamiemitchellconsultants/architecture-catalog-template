@@ -45,3 +45,13 @@ test("B16: Required from facts alone needs a mandate statement that is not an Ex
 test("B17: propose is given the fetched folder, so the description can show each fact's confirmation", () => {
   assert.match(TEXT, /--fetched <the fetched folder>`/);
 });
+
+test("B19, B20, B21: a superseded or missing fact is shown and offered, never changed unprompted", () => {
+  assert.match(TEXT, /For a fact citation it reports superseded, show the cause, the reason and each replacement, and offer to cite the replacements with import-cite, or, when nothing replaces it, to remove the citation or keep it at its revision\./);
+  assert.match(TEXT, /For a fact it cannot find, tell the maintainer\. Change nothing they have not chosen\./);
+});
+
+test("B18: a fact citation reported unchanged keeps its revision and commit", () => {
+  assert.match(TEXT, /A fact citation it reports unchanged keeps its revision and commit\./);
+  assert.match(TEXT, /Update the `revision` of each citation of this repository that is not a fact citation to the revision `import-fetch` pinned\./);
+});
