@@ -1,7 +1,9 @@
 // The description of a catalog pull request (B29, B26): the contribution route, each entry added
 // or changed, every source those entries cite, for the reviewer, the content an import could not
 // read, against each draft (B58), the publication statement with the maintainer's confirmation
-// when an entry draws on a GroupRepository (B57), and the
+// when an entry draws on a GroupRepository (B57), for each draft that cites ExtractedFact items the
+// statement that they are evidence of practice and did not set its strength, with whether each fact
+// was confirmed (B17), and the
 // AI-Fingerprint footer that AGENTS.md asks every pull request to carry. Catalog content pull
 // requests carry no Narrative sections (superpowers plan, global constraints).
 
@@ -46,17 +48,61 @@ export function citationsOf(entries) {
  * @param {object} citation
  * @returns {string} "- [title](url)" for an external reference; for a repository citation,
  *   "- <title>: <repository>, <path> at <revision>" (the title only when it has one), followed by
+ *   " (fact <id> of <sourceRepository> at <short commit>)" for a citation of an ExtractedFact, and
  *   " (Confluence page <id>, version <n>)" when the original page is recorded.
  */
 export function citationLine(citation) {
   if (typeof citation.url === "string") return `- [${citation.title ?? citation.url}](${citation.url})`;
   const title = citation.title ? `${citation.title}: ` : "";
   let line = `- ${title}${citation.repository}, ${citation.path} at ${citation.revision}`;
+  if (citation.fact !== undefined) line += ` (fact ${citation.fact} of ${citation.sourceRepository} at ${String(citation.sourceCommit).slice(0, 7)})`;
   if (citation.confluencePageId !== undefined) {
     const version = citation.confluenceVersion !== undefined ? `, version ${citation.confluenceVersion}` : "";
     line += ` (Confluence page ${citation.confluencePageId}${version})`;
   }
   return line;
+}
+
+/** The heading of the section about drafts that cite ExtractedFact items (B17). */
+export const EVIDENCE_HEADING = "## Evidence of practice";
+
+/** The sentence that opens that section. */
+export const EVIDENCE_LEAD =
+  "These drafts cite facts from a code extract. Each fact is evidence of practice: what a repository contained or declared when it was read. It is not a recommendation, and it did not set the entry's strength; the maintainer did.";
+
+/** How each fact's confirmation is shown. */
+export const CONFIRMATION_TEXT = Object.freeze({
+  true: "confirmed by someone who knows the system",
+  false: "not confirmed by anyone who knows the system",
+  null: "confirmation not checked; propose was not given the fetched folder",
+});
+
+/**
+ * One draft's fact citations, for the evidence section.
+ * @typedef {object} EvidenceForEntry
+ * @property {string} id
+ * @property {string} title
+ * @property {{fact: string, sourceRepository: string, confirmed: boolean|null}[]} facts  In the
+ *   entry's order; confirmed is null when it could not be checked.
+ */
+
+/**
+ * Collects the fact citations of the drafts (B17).
+ * @param {DescribedEntry[]} entries  The entries the pull request adds or changes.
+ * @param {import("./types.mjs").EntryFile[]} files  Their files.
+ * @param {(citation: object) => boolean|null} confirmed  Whether a fact citation's fact is
+ *   confirmed on its page, or null when that cannot be checked.
+ * @returns {EvidenceForEntry[]} One item for each draft with at least one fact citation, in entry order.
+ */
+export function evidenceOf(entries, files, confirmed) {
+  return entries.flatMap((entry) => {
+    const file = files.find((item) => item.id === entry.id);
+    const sources = Array.isArray(file?.doc.frontmatter.sources) ? file.doc.frontmatter.sources : [];
+    const facts = sources
+      .filter((source) => source !== null && typeof source === "object" && Object.hasOwn(source, "fact"))
+      .map((source) => ({ fact: String(source.fact), sourceRepository: String(source.sourceRepository), confirmed: confirmed(source) }));
+    return facts.length > 0 ? [{ id: entry.id, title: entry.title, facts }] : [];
+  });
 }
 
 /** The heading of the section listing the content an import could not read (B58). */
@@ -142,13 +188,15 @@ export function recordsConfirmation(body) {
 
 /**
  * Renders a catalog pull request's description.
- * @param {{route: string, entries: DescribedEntry[], citations: object[], fingerprint: string|null, confirmation?: string|null, unreadable?: UnreadableForEntry[], mandate?: string|null}} input
+ * @param {{route: string, entries: DescribedEntry[], citations: object[], fingerprint: string|null, confirmation?: string|null, unreadable?: UnreadableForEntry[], mandate?: string|null, evidence?: EvidenceForEntry[]}} input
  *   route is a ContributionRoute value; fingerprint is the 12-character AI-Fingerprint, or null to
  *   leave the footer out, for a dry run; confirmation is the maintainer's confirmation that the
  *   GroupRepository's owner team allows publication, from confirmationLine, or null; unreadable is
  *   the content an import could not read, for each draft that has some.
  *   mandate is the statement that a Required entry's choice is mandatory, on one line, or null
  *   (B25); when given, a "## Mandate" section quotes it after the unreadable-content section.
+ *   evidence is each draft's fact citations, from evidenceOf; when any, a "## Evidence of practice"
+ *   section follows "## Sources" (B17).
  * @returns {string} Markdown: "## Change" with the route and each entry, "## Sources" with each
  *   citation, then, when there is unreadable content, its section with each draft and the files
  *   under it, then, when any citation is a repository citation, the publication section with the
@@ -156,7 +204,7 @@ export function recordsConfirmation(body) {
  *   "AI-Fingerprint: sha256:<fingerprint>".
  * @throws {Error} When the route is not a ContributionRoute value or the fingerprint is malformed.
  */
-export function renderDescription({ route, entries, citations, fingerprint, confirmation = null, unreadable = [], mandate = null }) {
+export function renderDescription({ route, entries, citations, fingerprint, confirmation = null, unreadable = [], mandate = null, evidence = [] }) {
   if (!ROUTES.includes(route)) throw new Error(`the contribution route must be one of ${ROUTES.join(", ")}`);
   if (fingerprint !== null && !/^[0-9a-f]{12}$/.test(fingerprint)) throw new Error("the AI-Fingerprint must be 12 lowercase hexadecimal characters");
   const lines = ["## Change", "", `Contribution route: ${route}`, ""];
@@ -165,6 +213,12 @@ export function renderDescription({ route, entries, citations, fingerprint, conf
   lines.push("", "## Sources", "");
   if (citations.length === 0) lines.push("No source is cited.");
   for (const citation of citations) lines.push(citationLine(citation));
+  if (evidence.length > 0) {
+    lines.push("", EVIDENCE_HEADING, "", EVIDENCE_LEAD, "");
+    for (const entry of evidence) {
+      lines.push(`- ${entry.title} (${entry.id}):`, ...entry.facts.map(({ fact, sourceRepository, confirmed }) => `  - ${fact} of ${sourceRepository}: ${CONFIRMATION_TEXT[String(confirmed)]}`));
+    }
+  }
   const unread = unreadable.filter((entry) => entry.items.length > 0);
   if (unread.length > 0) {
     lines.push("", UNREADABLE_HEADING, "", "The import could not read this content. Each draft makes no claim that depends on the content listed under it.", "");
