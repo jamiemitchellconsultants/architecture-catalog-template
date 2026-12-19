@@ -40,6 +40,7 @@ This document records what was asked, what was decided, why, and what followed.
 | [30](#entry-plan-repository-export-import-44) | 2026-12-17 | Plan: Repository export import (#44) | product | Build in four increments. |
 | [31](#entry-build-repository-export-import-44) | 2026-12-17 | Build: Repository export import (#44) | product | Ship the reader, import-cite, the validated fact citation fields, index format 1.2.0, re-import by fact id, and the evidence of practice block and pull request section, exactly as ADRs 0013 and 0014 and the plan set out. |
 | [32](#entry-fix-validate-let-the-init-catalog-pull-request-delete-the-sample-entries) | 2026-12-19 | fix(validate): let the init-catalog pull request delete the sample entries | product | The change that initialises a copy may delete the sample catalog's entries; every other deletion of an approved entry is still refused. |
+| [33](#entry-docs-catalog-import-never-change-the-group-repository) | 2026-12-19 | docs(catalog-import): never change the group repository | product | A group repository is read-only to the import route, without exception; re-imports are tested against revisions already in its history. |
 
 ---
 
@@ -1021,5 +1022,29 @@ The change that initialises a copy may delete the sample catalog's entries; ever
 New copies initialise with green checks. The exemption depends on the template marker, so it applies once, to the initialising change only.
 
 AI-Fingerprint: sha256:fe7b1e58c786
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+---
+
+<a id="entry-docs-catalog-import-never-change-the-group-repository"></a>
+
+## Entry 33 — 2026-12-19 — docs(catalog-import): never change the group repository
+
+*Kind: product. Status: accepted.*
+
+## Context
+
+In the FSBS import trial (#7), testing re-import was nearly done by pushing a throwaway branch to the source repository. The skill said to read only the fetched folder, but never said the source itself is off limits.
+
+## Decision
+
+A group repository is read-only to the import route, without exception; re-imports are tested against revisions already in its history.
+
+## Consequences
+
+Agents running the skill have an explicit bar on writing to a source repository, and a stated alternative for testing changes.
+
+AI-Fingerprint: sha256:76c268c73f71
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
