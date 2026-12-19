@@ -66,7 +66,7 @@ export function pathExistsAt(revision, path, cwd) {
 /**
  * Computes the AI-Fingerprint that AGENTS.md asks every pull request body to carry: the first 12
  * hexadecimal characters of the SHA-256 of `git diff $(git merge-base <base> HEAD) HEAD`. The
- * ai-fingerprint check recomputes it from the pull request's base and head and compares. The diff
+ * feature-gate check recomputes it from the pull request's base and head and compares. The diff
  * is read as exact bytes, with colour, external diff tools and personal path prefixes switched
  * off, so a person's Git settings cannot change it.
  * @param {string} cwd  Repository folder, with the pull request's commits checked out.
