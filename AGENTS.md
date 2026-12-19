@@ -150,11 +150,12 @@ it manually.
   ```
 - The hash is stable while `origin/main` advances (the merge-base doesn't move unless this branch
   is itself rebased), but changes with every commit pushed to the branch — recompute and update the
-  PR body's footer line after any push that changes `HEAD`, or the `ai-fingerprint` check will fail
+  PR body's footer line after any push that changes `HEAD`, or the `feature-gate` check will fail
   on the stale hash. On macOS without `sha256sum`, use `shasum -a 256` in its place.
-- `.github/workflows/ai-fingerprint.yml` recomputes the same hash from
+- The `feature-gate` check (`.github/workflows/feature-gate.yml`) recomputes the same hash from
   `merge-base(base, head)..head` on every `pull_request` event and compares it against the body's
-  `AI-Fingerprint:` line. A missing or mismatched fingerprint is a **failing** check.
+  `AI-Fingerprint:` line, wherever this section is in `AGENTS.md` on the pull request's base
+  branch. A missing or mismatched fingerprint is a **failing** check.
 - There is no author exemption. A human committing directly is expected to run the same two
   commands. An administrator can bypass a red check, since `enforce_admins` is off.
 - Supplying a pull-request body replaces the repository template wholesale (same rule as the
@@ -219,7 +220,7 @@ node scripts/check-ontology-terms.mjs --also /path/to/drafted-body.md
 ### Enforcement
 
 `scripts/build-ontology.mjs --check` and `scripts/check-ontology-terms.mjs` both run on every pull
-request and every push to the default branch, via `.github/workflows/ontology-lint.yml`. The first
+request, as the last step of the `feature-gate` check (`.github/workflows/feature-gate.yml`). The first
 fails the build if `docs/ontology.md` does not match what `docs/ontology.ttl` would generate —
 catching a forgotten `node scripts/build-ontology.mjs` before the second check even runs. The
 second fails the build if any Markdown file uses a backticked PascalCase term not defined in the
