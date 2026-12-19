@@ -41,6 +41,7 @@ This document records what was asked, what was decided, why, and what followed.
 | [31](#entry-build-repository-export-import-44) | 2026-12-17 | Build: Repository export import (#44) | product | Ship the reader, import-cite, the validated fact citation fields, index format 1.2.0, re-import by fact id, and the evidence of practice block and pull request section, exactly as ADRs 0013 and 0014 and the plan set out. |
 | [32](#entry-fix-validate-let-the-init-catalog-pull-request-delete-the-sample-entries) | 2026-12-19 | fix(validate): let the init-catalog pull request delete the sample entries | product | The change that initialises a copy may delete the sample catalog's entries; every other deletion of an approved entry is still refused. |
 | [33](#entry-docs-catalog-import-never-change-the-group-repository) | 2026-12-19 | docs(catalog-import): never change the group repository | product | A group repository is read-only to the import route, without exception; re-imports are tested against revisions already in its history. |
+| [34](#entry-ci-retire-ai-fingerprint-and-ontology-lint-workflows) | 2026-12-19 | ci: retire ai-fingerprint and ontology-lint workflows | product | Retire both standalone workflows and rely on `feature-gate`. On `main`, remove only `ai-fingerprint` from the required checks, instead of re-running the kit's `pencils-down-github-settings`. |
 
 ---
 
@@ -1046,5 +1047,27 @@ A group repository is read-only to the import route, without exception; re-impor
 Agents running the skill have an explicit bar on writing to a source repository, and a stated alternative for testing changes.
 
 AI-Fingerprint: sha256:76c268c73f71
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+---
+
+<a id="entry-ci-retire-ai-fingerprint-and-ontology-lint-workflows"></a>
+
+## Entry 34 — 2026-12-19 — ci: retire ai-fingerprint and ontology-lint workflows
+
+*Kind: product. Status: accepted.*
+
+## Context
+
+The 2.2.0 installer reported that `feature-gate` runs both checks, so they ran twice on every pull request. `ai-fingerprint` was also a required status check on `main`, alongside `feature-gate` and three catalog checks.
+
+## Decision
+
+Retire both standalone workflows and rely on `feature-gate`. On `main`, remove only `ai-fingerprint` from the required checks, instead of re-running the kit's `pencils-down-github-settings`. That script would have reduced the required checks to `feature-gate` alone, dropping `catalog-validation`, `catalog-secret-scan` and `catalog-generated-text`.
+
+## Consequences
+
+Each check runs once per pull request. The ontology checks no longer run on pushes to `main`, only on pull requests, which is the only way changes reach `main`. This repository's branch protection now differs from the kit's settings script, so re-running that script here would drop the catalog checks. Run it with care, or not at all.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
