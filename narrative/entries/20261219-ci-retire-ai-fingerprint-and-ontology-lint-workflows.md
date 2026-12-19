@@ -20,5 +20,3 @@ Retire both standalone workflows and rely on `feature-gate`. On `main`, remove o
 ## Consequences
 
 Each check runs once per pull request. The ontology checks no longer run on pushes to `main`, only on pull requests, which is the only way changes reach `main`. This repository's branch protection now differs from the kit's settings script, so re-running that script here would drop the catalog checks. Run it with care, or not at all.
-
-🤖 Generated with [Claude Code](https://claude.com/claude-code)
