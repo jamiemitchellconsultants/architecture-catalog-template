@@ -6,17 +6,18 @@ import { RULES } from "./rules/index.mjs";
 
 /**
  * Runs every rule over the catalog.
- * @param {{head: import("./types.mjs").Catalog, base?: import("./types.mjs").Catalog|null, changes?: import("./types.mjs").Change[], now?: Date}} input
+ * @param {{head: import("./types.mjs").Catalog, base?: import("./types.mjs").Catalog|null, changes?: import("./types.mjs").Change[], now?: Date, initialising?: boolean}} input
  *   head is the catalog validated; base, when given, is the pull request's base; changes are the
- *   changed paths between them; now is injected so date rules are repeatable.
+ *   changed paths between them; now is injected so date rules are repeatable; initialising is true
+ *   when the change initialises a copy of the template.
  * @param {{id: string, check: (context: import("./types.mjs").RuleContext) => import("./types.mjs").Finding[]}[]} [rules]
  *   Defaults to RULES.
  * @returns {{errors: import("./types.mjs").Finding[], warnings: import("./types.mjs").Finding[]}}
  *   head.problems are included as errors. Both lists are sorted by file, item and message.
  */
-export function validateCatalog({ head, base = null, changes = [], now = new Date() }, rules = RULES) {
+export function validateCatalog({ head, base = null, changes = [], now = new Date(), initialising = false }, rules = RULES) {
   /** @type {import("./types.mjs").RuleContext} */
-  const context = { head, base, changes, now };
+  const context = { head, base, changes, now, initialising };
   const all = sortFindings([...head.problems, ...rules.flatMap((rule) => rule.check(context))]);
   return {
     errors: all.filter((item) => item.severity === "error"),

@@ -43,3 +43,39 @@ test("without a base, a missing entry cannot be told from one never approved, so
   const changes = [{ status: "D", path: ESB, oldPath: null }];
   assert.deepEqual(validateCatalog({ head, changes }).errors.filter((f) => f.rule === "deletion"), []);
 });
+
+const BREAKER = "catalog/patterns/circuit-breaker.md";
+const MARKER = "scripts/template.test.mjs";
+
+test("B9: the change that initialises a copy may delete the SampleCatalog's entries, and no other entry", () => {
+  const base = catalogFrom(minimalCatalogFiles());
+  const head = catalogFrom({ ...minimalCatalogFiles(), [BREAKER]: null, [ESB]: null });
+  const changes = [
+    { status: "D", path: BREAKER, oldPath: null },
+    { status: "D", path: ESB, oldPath: null },
+  ];
+  const errors = validateCatalog({ head, base, changes, initialising: true }).errors.filter((f) => f.rule === "deletion");
+  assert.deepEqual(errors.map((f) => f.file), [ESB]);
+});
+
+test("B9: outside the change that initialises a copy, a SampleCatalog entry on the base is approved and cannot be deleted", () => {
+  const base = catalogFrom(minimalCatalogFiles());
+  const head = catalogFrom({ ...minimalCatalogFiles(), [BREAKER]: null });
+  const errors = validateCatalog({ head, base, changes: [{ status: "D", path: BREAKER, oldPath: null }] }).errors;
+  assert.deepEqual(errors.map((f) => [f.rule, f.file]), [["deletion", BREAKER]]);
+});
+
+test("B9: validate --base passes the pull request init-catalog makes, which removes the template marker and the sample entries", async () => {
+  const repo = gitRepoWith({ ...minimalCatalogFiles(), [MARKER]: "// template marker\n" });
+  writeFiles(repo.root, { [MARKER]: null, [BREAKER]: null });
+  const c = captureIo({ cwd: repo.root });
+  assert.equal(await main(["validate", "--only", "rules", "--base", "main"], c.io), EXIT.OK, c.stdout());
+});
+
+test("B9: validate --base still fails a copy that is already initialised when it deletes an entry with a SampleCatalog id", async () => {
+  const repo = gitRepoWith(minimalCatalogFiles());
+  writeFiles(repo.root, { [BREAKER]: null });
+  const c = captureIo({ cwd: repo.root });
+  assert.equal(await main(["validate", "--only", "rules", "--base", "main"], c.io), EXIT.FAILED);
+  assert.match(c.stdout(), /the approved entry "circuit-breaker" cannot be deleted/);
+});
