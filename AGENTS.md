@@ -142,8 +142,10 @@ it manually.
   MERGE_BASE=$(git merge-base origin/main HEAD)
   git diff "$MERGE_BASE" HEAD | sha256sum | cut -c1-12
   ```
-  and add this exact footer line to the PR body:
+  and end the PR body with this heading and footer line:
   ```
+  ## PR Metadata
+
   AI-Fingerprint: sha256:<the 12 hex characters from above>
   ```
 - The hash is stable while `origin/main` advances (the merge-base doesn't move unless this branch
@@ -156,7 +158,12 @@ it manually.
 - There is no author exemption. A human committing directly is expected to run the same two
   commands. An administrator can bypass a red check, since `enforce_admins` is off.
 - Supplying a pull-request body replaces the repository template wholesale (same rule as the
-  Narrative sections above) — if you pass a body, carry the `AI-Fingerprint:` footer in it yourself.
+  Narrative sections above) — if you pass a body, carry the `## PR Metadata` heading and the
+  `AI-Fingerprint:` footer in it yourself.
+- The `## PR Metadata` heading goes after the Narrative sections. The Narrative action reads each
+  section until the next level-two heading, and a horizontal rule does not end one, so a footer
+  without its heading becomes part of the Narrative consequences. A horizontal rule inside a
+  Narrative section is kept.
 - A narrative proposal pull request (branch `automation/narrative-pr-<number>`, opened by
   `github-actions[bot]`) is exempt: the Narrative action writes its body, and the check skips it.
 
