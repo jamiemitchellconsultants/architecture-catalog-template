@@ -62,7 +62,7 @@ export const EXIT_CRITERIA = {
   ],
 };
 
-const PARENT_MARKER = /<!--\s*feature:\s*slug=([a-z0-9-]+)\s+mode=(full|lite)\s*-->/;
+const PARENT_MARKER = /<!--\s*feature:\s*slug=([a-z0-9-]+)\s+mode=(full|lite)(?:\s+base=(project\/[a-z0-9-]+))?\s*-->/;
 const PHASE_MARKER = /<!--\s*feature-phase:\s*([a-z-]+)\s*-->/;
 const PHASE_OF = /Phase of #(\d+)\./;
 const CHECKBOX = /^(\s*[-*+]\s+)\[([ xX])\]\s+(.*?)\s*$/;
@@ -107,8 +107,18 @@ export function parseChecklist(markdown) {
   });
 }
 
-export function renderParentBody({ name, slug, mode, owner }) {
-  const lines = [`<!-- feature: slug=${slug} mode=${mode} -->`, "", `**Feature:** ${name}`];
+// A trunk feature has no base, so its marker reads exactly as it did before project branches (0005).
+const marker = (slug, mode, base) => `<!-- feature: slug=${slug} mode=${mode}${base ? ` base=${base}` : ""} -->`;
+
+export const PROJECT_RULESET = "pencils-down project branches";
+export const PROJECT_REF_PATTERN = "refs/heads/project/*";
+
+export function projectBranchFor(slug) {
+  return `project/${slug}`;
+}
+
+export function renderParentBody({ name, slug, mode, owner, base }) {
+  const lines = [marker(slug, mode, base), "", `**Feature:** ${name}`];
   if (owner) lines.push(`**Owner:** ${owner}`);
   lines.push(`**Artefacts:** docs/features/${slug}/`, "");
   if (mode === "full") {
@@ -122,11 +132,16 @@ export function renderParentBody({ name, slug, mode, owner }) {
 
 export function parseParent(body) {
   const m = (body ?? "").match(PARENT_MARKER);
-  return m ? { slug: m[1], mode: m[2] } : null;
+  if (!m) return null;
+  return m[3] ? { slug: m[1], mode: m[2], base: m[3] } : { slug: m[1], mode: m[2] };
 }
 
 export function setParentMode(body, mode) {
-  return body.replace(PARENT_MARKER, (_, slug) => `<!-- feature: slug=${slug} mode=${mode} -->`);
+  return body.replace(PARENT_MARKER, (_, slug, _mode, base) => marker(slug, mode, base));
+}
+
+export function setParentBase(body, base) {
+  return body.replace(PARENT_MARKER, (_, slug, mode) => marker(slug, mode, base));
 }
 
 export function renderSubIssueBody({ phaseId, parentNumber, mode = "full", ticked = new Set() }) {
@@ -332,7 +347,30 @@ export function checkFeatureArtefact({ path, text, feature }) {
   return reasons;
 }
 
-export function checkAdr({ path, text, features }) {
+const SUPERSEDE_LINE = /^[+-](status|superseded-by):/;
+
+// Another feature's ADR may only be marked superseded by an ADR of this change (#117). `others`
+// maps ADR numbers to the frontmatter fields of the ADRs that could supersede it. `patch` is the
+// unified diff of the ADR: undefined skips that check, null means the diff could not be seen.
+function foreignAdrReasons({ path, fields, features, others, patch }) {
+  const wanted = features.length > 0 ? features.map((n) => `#${n}`).join(" or ") : "the number of the feature that wrote it";
+  const own = `${path}: feature is ${fields.feature ?? "missing"}`;
+  const byId = fields["superseded-by"];
+  if (fields.status !== "superseded" || !ADR_ID.test(byId ?? "") || features.length === 0) return [`${own}, expected ${wanted}.`];
+  const id = adrNumberOf(path);
+  const by = others.get(byId);
+  if (!by) return [`${own}, so this pull request may change it only to mark it superseded by an ADR it adds or changes for ${wanted}; ${byId} is not one.`];
+  if (!features.map(String).includes(by.feature)) return [`${own}, and ADR ${byId}, which supersedes it, is for feature ${by.feature ?? "missing"}, not ${wanted}.`];
+  if (!asList(by.supersedes).includes(id)) return [`${own}, and ADR ${byId} does not list ${id} in its supersedes.`];
+  if (patch === null) return [`${own}, and the gate cannot see the change to it, so cannot tell that only its status and superseded-by changed.`];
+  if (patch !== undefined) {
+    const changed = patch.split(/\r?\n/).filter((line) => /^[+-]/.test(line));
+    if (!changed.every((line) => SUPERSEDE_LINE.test(line))) return [`${own}, so this pull request may change only its status and superseded-by.`];
+  }
+  return [];
+}
+
+export function checkAdr({ path, text, features, others = new Map(), patch }) {
   if (!isAdrPath(path)) return [];
   const expected = "a --- block holding status, date and feature, as the ADR template shows";
   const { fields, reasons } = readFields(path, text, ["status", "date", "feature", "supersedes", "superseded-by"], expected);
@@ -341,9 +379,7 @@ export function checkAdr({ path, text, features }) {
     reasons.push(`${path}: status is ${fields.status ?? "missing"}, expected one of ${ADR_STATUSES.join(", ")}.`);
   }
   if (!DATE.test(fields.date ?? "")) reasons.push(`${path}: date is ${fields.date ?? "missing"}, expected YYYY-MM-DD.`);
-  if (!features.map(String).includes(fields.feature)) {
-    reasons.push(`${path}: feature is ${fields.feature ?? "missing"}, expected ${features.map((n) => `#${n}`).join(" or ")}.`);
-  }
+  if (!features.map(String).includes(fields.feature)) reasons.push(...foreignAdrReasons({ path, fields, features, others, patch }));
   for (const id of asList(fields.supersedes)) {
     if (!ADR_ID.test(id)) reasons.push(`${path}: supersedes entry ${id} is not a four-digit ADR number.`);
   }
@@ -359,4 +395,66 @@ export function classifyPr({ body, files, labels }) {
   const slugs = [...new Set(files.map((f) => f.match(FEATURE_PATH)?.[1]).filter(Boolean))].sort();
   const closes = [...new Set([...(body ?? "").matchAll(CLOSING)].map((m) => Number(m[1])))];
   return { phasePr: slugs.length > 0 || closes.length > 0, slugs, closes, override: labels.includes("gate-override") };
+}
+
+// Landing rules (0007, 0010). `merged` lists the pull requests merged into the project branch,
+// each { number, head, body, mergedAt } with mergedAt an ISO 8601 time.
+
+export function isExemptHead(head, slug) {
+  return head.startsWith(`feature/${slug}/sync-`) || head.startsWith("automation/narrative-pr-");
+}
+
+const closesNumber = (body, number) => classifyPr({ body, files: [], labels: [] }).closes.includes(number);
+
+// Acceptance is the merge of the latest pull request that closes the user sub-issue: the user phase
+// pull request or a later user-phase amendment. The sub-issue's own close follows it by a minute or
+// two, and a fix merged in that gap must count as after acceptance.
+export function acceptanceTime(state, merged) {
+  const user = subIssueFor(state, "user");
+  if (!user) return null;
+  const times = merged.filter((m) => closesNumber(m.body, user.number)).map((m) => m.mergedAt).sort();
+  return times.at(-1) ?? null;
+}
+
+const ADR_NUMBER = /^docs\/adr\/(\d{4})-[^/]+\.md$/;
+
+export const adrNumberOf = (path) => path.match(ADR_NUMBER)?.[1];
+
+// ADRs the branch adds whose number a different ADR on the default branch already has.
+export function adrCollisions(addedPaths, defaultNames) {
+  const onDefault = new Map(defaultNames.map((name) => [name.slice(0, 4), name]));
+  return addedPaths.flatMap((path) => {
+    const number = path.match(ADR_NUMBER)?.[1];
+    const other = number && onDefault.get(number);
+    return other && `docs/adr/${other}` !== path ? [{ path, number, other: `docs/adr/${other}` }] : [];
+  });
+}
+
+export function landingReasons({ state, merged, addedAdrs = [], defaultAdrNames = [], defaultBranch }) {
+  const reasons = [];
+  const reopen = `node scripts/feature.mjs pushback --feature ${state.number} --from user --to user --body-file <file>`;
+  for (const p of PHASES) {
+    const sub = subIssueFor(state, p.id);
+    if (!sub) reasons.push(`${p.title} has no sub-issue on feature #${state.number}.`);
+    else if (sub.labels.includes("pushback")) reasons.push(`${p.title} (#${sub.number}) has pushback.`);
+    else if (sub.state !== "closed") reasons.push(`${p.title} (#${sub.number}) is not done.`);
+  }
+  if (reasons.length === 0) {
+    const accepted = acceptanceTime(state, merged);
+    const user = subIssueFor(state, "user");
+    if (accepted === null) {
+      reasons.push(`no pull request merged into ${state.base} closes ${getPhase("user").title} (#${user.number}), so what was accepted is not known. Reopen acceptance with ${reopen}.`);
+    } else {
+      const after = merged
+        .filter((m) => m.mergedAt > accepted && !closesNumber(m.body, user.number) && !isExemptHead(m.head, state.slug))
+        .sort((a, b) => a.mergedAt.localeCompare(b.mergedAt));
+      for (const m of after) {
+        reasons.push(`#${m.number} (${m.head}) merged into ${state.base} after acceptance, so it was not accepted. Reopen acceptance with ${reopen}.`);
+      }
+    }
+  }
+  for (const c of adrCollisions(addedAdrs, defaultAdrNames)) {
+    reasons.push(`${c.path} reuses ADR number ${c.number}, which ${c.other} already has on ${defaultBranch}. Renumber it on ${state.base}.`);
+  }
+  return reasons;
 }

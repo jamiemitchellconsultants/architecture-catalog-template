@@ -41,27 +41,27 @@ Run `node scripts/feature.mjs gate --feature <n> --phase user` and act on the re
    - a scripted walkthrough in `05-acceptance.md`: numbered steps, each with its expected result;
    - an executable acceptance test that automates the same scenario, in the repo's test suite and following its conventions.
 5. For each quality attribute id, write an acceptance check: an executable check in the repo's test suite where the attribute can be measured (a load test, an accessibility scan, a security check), otherwise a scripted inspection with its expected result in `05-acceptance.md`.
-6. Write a plain-language Markdown summary of what each executable test and quality attribute check verifies, one entry per behaviour or quality attribute id. Ask the person acting as user to review and approve that summary. Never ask them to approve a test by reading its code.
-7. Run both layers, and the quality attribute checks, in each environment: first in a local build, then in the deployed environment from the runbook. Work with the person as "Running acceptance with the person" below describes.
-8. Record the results in `05-acceptance.md` for each behaviour and quality attribute in each environment: for a behaviour, the walkthrough result, the executable result, the date, and the person who did the walkthrough; for a quality attribute, the kind of check, its result, the date and who ran it.
-9. Do not fix a failure here. Raise pushback to the build with `node scripts/feature.mjs pushback --feature <n> --from user --to dev-build --body-file <file>`, or to an earlier phase if the behaviour itself is wrong. Then stop.
+6. Run both layers, and the quality attribute checks, in each environment: first in a local build, then in the deployed environment from the runbook. For a project feature, both are built from its project branch, deployed by the repo's own means, and `05-acceptance.md` names the project branch and the commit that was accepted (`git rev-parse origin/<base>`). In each environment:
+   1. The person acting as user follows each walkthrough and says pass or fail for every step. Record the results.
+   2. Once their walkthrough has passed, show them the executable test and ask them to approve it. Then run it and record the result.
+   3. Follow each scripted inspection and say pass or fail, then run each executable quality attribute check. Record the results.
+7. Record the results in `05-acceptance.md` for each behaviour and quality attribute in each environment: for a behaviour, the walkthrough result, the executable result, the date, and the person who did the walkthrough; for a quality attribute, the kind of check, its result, the date and who ran it.
+8. Do not fix a failure here. Raise pushback to the build with `node scripts/feature.mjs pushback --feature <n> --from user --to dev-build --body-file <file>`, or to an earlier phase if the behaviour itself is wrong. Then stop.
 
 In lite mode, the build pull request carries the code. So run the deployed-environment layer after that pull request has merged, then tick its criterion.
 
-## Running acceptance with the person
-
-1. **Automate what has a known expected result.** Where the expected result of a step is known, check it automatically and report only the misses.
-2. **Run the automatable steps in one go.** Run every automatable step, executable tests and checks included, in a single run without asking the person anything.
-3. **One instruction at a time where a person is needed.** Give one instruction, then wait for the person to confirm before giving the next.
-4. **Sequential steps go in one pasteable fragment.** Put steps that run in sequence into one fragment the person can paste, with the values they must supply at the top.
-5. **Prompt for secrets.** Ask for a secret interactively, with `read -s` in bash or `Read-Host -AsSecureString` in PowerShell. Never put a secret in the command.
-6. **Say where first.** Start each instruction by naming the machine and the website or origin it happens on.
-7. **Say what and how, not why.**
-8. **The pasted output is the report.** Take the output the person pastes back as their report. Compare it with the expected results and say pass or fail for each step.
-
 ## Checkpoint
 
-Open the phase pull request, or in lite mode the build pull request, as persona-common describes. Post a handoff that summarises the acceptance results. Then stop and suggest a break. Once the pull request has merged and `node scripts/feature.mjs status --feature <n>` reports that all phases are done, close the parent issue with `gh issue close <n> --comment "All phases done."`.
+Open the phase pull request, or in lite mode the build pull request, as persona-common describes. Post a handoff that summarises the acceptance results. Then stop and suggest a break.
+
+For a project feature, leave the parent issue open when all phases are done: its landing pull request closes it when it merges into the default branch, and the landing check needs the feature open. Say that the next step is landing, through the feature skill.
+
+For a trunk feature, once the pull request has merged and `node scripts/feature.mjs status --feature <n>` reports that all phases are done, post a completion comment and close the parent issue. Replace `<n>` with its issue number.
+
+```sh
+gh api -X POST 'repos/{owner}/{repo}/issues/<n>/comments' -f 'body=All phases done.'
+gh api -X PATCH 'repos/{owner}/{repo}/issues/<n>' -f state=closed
+```
 
 ## Review feedback
 
