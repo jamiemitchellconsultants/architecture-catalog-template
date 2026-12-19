@@ -75,6 +75,8 @@
  * @property {Catalog|null} base
  * @property {Change[]} changes
  * @property {Date} now
+ * @property {boolean} [initialising]  True when the change initialises a copy of the template: the
+ *   base still holds the template marker and the head does not.
  */
 
 /**

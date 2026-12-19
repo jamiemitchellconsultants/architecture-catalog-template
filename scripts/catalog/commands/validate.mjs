@@ -13,13 +13,14 @@ import { join } from "node:path";
 import { changesBetween } from "../changes.mjs";
 import { EXIT, parseOptions, UsageError } from "../cli.mjs";
 import { runContractCheck } from "../contract-check.mjs";
-import { hasUncommittedChanges, linkRepository, resolveCommit } from "../git.mjs";
+import { hasUncommittedChanges, linkRepository, pathExistsAt, resolveCommit } from "../git.mjs";
 import { loadCatalog } from "../model.mjs";
 import { formatFindings } from "../report.mjs";
 import { scanSecrets } from "../secret-scan.mjs";
 import { renderSnapshot, SnapshotLimitError } from "../snapshot.mjs";
 import { gitSource, workingTreeSource } from "../sources.mjs";
 import { validateCatalog } from "../validate.mjs";
+import { isInitialised, TEMPLATE_MARKER } from "../../template-state.mjs";
 import { checkGeneratedText } from "./build.mjs";
 import { indexAtRevision } from "./snapshot.mjs";
 
@@ -58,7 +59,8 @@ function resolveBase(ref, cwd) {
 function checkRules({ cwd, revision, format }) {
   const base = revision === null ? null : loadCatalog(gitSource(revision, cwd));
   const changes = revision === null ? [] : changesBetween(revision, null, cwd);
-  const result = validateCatalog({ head: loadCatalog(workingTreeSource(cwd)), base, changes });
+  const initialising = revision !== null && pathExistsAt(revision, TEMPLATE_MARKER, cwd) && isInitialised(cwd);
+  const result = validateCatalog({ head: loadCatalog(workingTreeSource(cwd)), base, changes, initialising });
   return { ok: result.errors.length === 0, text: formatFindings("Validation rules", result, format) };
 }
 
