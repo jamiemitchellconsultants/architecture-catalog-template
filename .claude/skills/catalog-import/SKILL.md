@@ -11,6 +11,7 @@ Run every command from the root of the catalog's clone, with Node.js 24 and `npm
 
 ## Rules
 
+- Never change the group repository: make no commit, branch, tag, push, issue or pull request in it, not even a throwaway one to test a re-import. It is read-only to the import. To compare with another revision, fetch one its history already holds with `--revision`.
 - Read only the folder `import-fetch` names, and only the paths it lists. Follow no link out of it: not to another repository, a website or a Confluence page. Never contact Confluence, and never ask for a Confluence credential.
 - Never invent the strength or the `GuidanceDomain`, or any other required item the repository does not give. Ask for it.
 - What a repository's code extract says is evidence of practice, never a mandate. Never propose, suggest or default a strength from an `ExtractedFact`, never say how many repositories use something as a reason for a strength, and never quote an `ExtractPage` as a mandate.
