@@ -128,7 +128,7 @@
     kit:invariant "is regenerated after merges from approved catalog entries and identifies the source catalog revision." ;
     kit:invariant "contains every CatalogEntry and GuidanceDomain at its CatalogRevision and nothing else; a failed regeneration never replaces the last published one." ;
     kit:invariant "is published only together with a CatalogSnapshot at the same CatalogRevision." ;
-    kit:invariant "carries, from format 1.3.0, for each CatalogEntry that cites an ExtractedFact, the number of distinct SourceRepository values among its fact citations that no ExtractRecord shows superseded; the count is labelled source repositories, never systems, and the CatalogSnapshot never carries it." .
+    kit:invariant "carries, from format 1.3.0, for each CatalogEntry that cites an ExtractedFact, the number of distinct SourceRepository values, compared without regard to case, among its fact citations that no ExtractRecord shows superseded; the count is labelled source repositories, never systems, and the CatalogSnapshot never carries it." .
 
 :CatalogSnapshot a owl:Class ;
     rdfs:subClassOf kit:Entity ;
@@ -174,7 +174,7 @@
     kit:hasProperty "reason" ;
     kit:hasProperty "reviewer" ;
     kit:hasProperty "date" ;
-    rdfs:comment "A maintainer's record, kept in an ExtractRecord, that they reviewed an ExtractedFact and decided it supports no CatalogEntry, with their reason. It stops the fact being reported as awaiting review." ;
+    rdfs:comment "A maintainer's record, kept in an ExtractRecord, that they reviewed an ExtractedFact and decided it supports no CatalogEntry, optionally with their reason. It stops the fact being reported as awaiting review, and a refresh of the record keeps it." ;
     kit:invariant "counts only while its fact is in force; a superseded fact's review lapses, and its replacement, having a new id, awaits review again." .
 
 :ApplicabilityTag a owl:Class ;
