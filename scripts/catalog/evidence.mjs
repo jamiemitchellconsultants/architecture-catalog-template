@@ -228,3 +228,19 @@ export function evidenceSummary(catalog, now) {
   }
   return { awaiting, superseded, old, unrecorded: [...unrecorded].sort() };
 }
+
+/**
+ * The cited-by rollup of one entry (B14, B15, B16, ADR 0016): how many distinct SourceRepository
+ * values, compared exactly as written, its fact citations name, leaving out every citation of a fact
+ * that its group's record shows superseded. A citation of a group with no record counts, as it was in
+ * force when cited.
+ * @param {import("./types.mjs").EntryFile} entry
+ * @param {import("./types.mjs").RecordFile[]} records  From readableRecords.
+ * @returns {number|null} The count, which may be 0; null when the entry cites no fact.
+ */
+export function rollup(entry, records) {
+  const citations = factCitations(entry);
+  if (citations.length === 0) return null;
+  const counted = citations.filter((citation) => citationState(citation, records).state !== "superseded");
+  return new Set(counted.map((citation) => String(citation.sourceRepository))).size;
+}

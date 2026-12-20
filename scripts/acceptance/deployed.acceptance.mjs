@@ -295,9 +295,9 @@ test("#13 B31: the published catalog's name and contact route say it is an inven
 /** The SampleCatalog entry that cites an extract fact (feature #44, B23). */
 const FACT_ENTRY = "managed-postgresql";
 
-test("#44 B13, B22: the latest release's index is at format 1.2.0 and, with its snapshot, carries the sample's fact citation with every field", { skip }, () => {
+test("#44 B13, B22: the latest release's index is at format 1.3.0 and, with its snapshot, carries the sample's fact citation with every field", { skip }, () => {
   const { snapshot, index } = latestSnapshotAndIndex();
-  assert.equal(index.formatVersion, "1.2.0");
+  assert.equal(index.formatVersion, "1.3.0");
   const record = index.records.find((item) => item.key === `entry:${FACT_ENTRY}`);
   assert.ok(record, `the index holds entry:${FACT_ENTRY}`);
   const citation = record.sources.find((source) => Object.hasOwn(source, "fact"));

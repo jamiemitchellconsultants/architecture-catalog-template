@@ -29,9 +29,9 @@ function filesWithConcerns() {
   };
 }
 
-test("U5: the index is format 1.2.0", async () => {
-  assert.equal(FORMAT_VERSION, "1.2.0");
-  assert.equal((await fakeIndex()).formatVersion, "1.2.0");
+test("U5: the index is format 1.3.0", async () => {
+  assert.equal(FORMAT_VERSION, "1.3.0");
+  assert.equal((await fakeIndex()).formatVersion, "1.3.0");
 });
 
 test("B4, ADR 0007: the index's catalog block carries the whole vocabulary, in file order", async () => {
@@ -109,7 +109,7 @@ test("B23: the format document describes 1.1.0, Required, and readers tolerating
   assert.match(text, /Readers must tolerate a `strength` value they do not know/);
   assert.match(text, /\| `vocabulary` \| object \|/);
   assert.match(text, /\| `concerns` \| list \|/);
-  assert.match(text, /"formatVersion": "1\.2\.0"/);
+  assert.match(text, /"formatVersion": "1\.3\.0"/);
 });
 
 test("the built index for a revision still names it", async () => {

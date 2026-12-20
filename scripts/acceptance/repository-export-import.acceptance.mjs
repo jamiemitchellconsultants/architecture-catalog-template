@@ -177,7 +177,7 @@ test("#44 B11, B12, B22: a pasted fact citation passes the check; a short commit
   }
 });
 
-test("#44 B13, B14: an entry citing a fact is indexed at format 1.2.0 with every field, snapshotted, and shows its evidence of practice block", async () => {
+test("#44 B13, B14: an entry citing a fact is indexed at format 1.3.0 with every field, snapshotted, and shows its evidence of practice block", async () => {
   const clone = acceptanceClone();
   const group = groupRepository();
   const { dir } = await importFetch(clone.root, ["--repository", group.root]);
@@ -193,7 +193,7 @@ test("#44 B13, B14: an entry citing a fact is indexed at format 1.2.0 with every
     assert.match(text, /F3/);
     commitAll(clone, "add the fare cache");
     const { index } = await buildLocalIndex(clone.root);
-    assert.equal(index.formatVersion, "1.2.0");
+    assert.equal(index.formatVersion, "1.3.0");
     assert.deepEqual(entryRecord(index, "fare-cache").sources.find((source) => source.fact === "F3"), citation);
     const snapshot = await catalog(clone.root, ["snapshot", "--index", "dist/semantic-index.json", "--repository", DEPLOYED_REPOSITORY, "--out", "dist/catalog-snapshot.json"]);
     assert.equal(snapshot.code, 0, snapshot.err);

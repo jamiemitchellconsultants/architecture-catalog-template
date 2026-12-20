@@ -148,10 +148,10 @@ test("B15: the published snapshot holds one entry per entry file at its revision
   assert.deepEqual(published, [...published].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
 });
 
-test("B23, Q5: the published index is format 1.2.0 and validates against the schema released with it", { skip }, () => {
+test("B23, Q5: the published index is format 1.3.0 and validates against the schema released with it", { skip }, () => {
   const { json } = latestRelease();
   const index = json("semantic-index.json");
-  assert.equal(index.formatVersion, "1.2.0");
+  assert.equal(index.formatVersion, "1.3.0");
   const ajv = new Ajv2020({ allErrors: true, strict: false });
   addFormats(ajv);
   const validate = ajv.compile(json("semantic-index.v1.schema.json"));

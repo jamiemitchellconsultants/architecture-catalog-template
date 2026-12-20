@@ -34,12 +34,12 @@ async function indexWithFact() {
   });
 }
 
-test("B13: a fact citation reaches the index record with every field, in order, and the index matches its schema at format 1.2.0", async () => {
+test("B13: a fact citation reaches the index record with every field, in order, and the index matches its schema at format 1.3.0", async () => {
   const index = await indexWithFact();
   const record = index.records.find((item) => item.id === "fare-cache");
   assert.deepEqual(record.sources, [FACT]);
   assert.deepEqual(Object.keys(record.sources[0]), ["repository", "path", "revision", "fact", "sourceRepository", "sourceCommit", "sourceLocations"]);
-  assert.equal(index.formatVersion, "1.2.0");
+  assert.equal(index.formatVersion, "1.3.0");
   assert.deepEqual(checkIndex(index, { pathExists: () => true }), []);
 });
 

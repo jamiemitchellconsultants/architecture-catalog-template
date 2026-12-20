@@ -121,7 +121,8 @@
             "properties": { "id": { "$ref": "#/$defs/id" }, "strength": { "$ref": "#/$defs/strength" } }
           }
         },
-        "sources": { "type": "array", "items": { "$ref": "#/$defs/sourceCitation" } }
+        "sources": { "type": "array", "items": { "$ref": "#/$defs/sourceCitation" } },
+        "citedBySourceRepositories": { "type": "integer", "minimum": 0 }
       }
     },
     "domainRecord": {
