@@ -128,3 +128,103 @@ The catalog's checks run with no access to any `GroupRepository`, and a `SourceC
 ### Terms
 
 Added to the ontology: `ExtractRecord` (entity), `FactReview` (value object), the relationships holdsReview and reviewsFact, and an invariant on the `SemanticIndex` for the count. No existing term changes meaning.
+
+## [Architect] Structure
+
+No new runtime, service, secret, setting or workflow. Everything runs where the toolkit already runs: Node 24 on a laptop or in the Compose service, and GitHub Actions for checks and publication, as the shared-architecture-catalog architecture sets out. The existing `catalog-check` workflow already runs every validation rule and posts the reviewer notice, so the nudge needs no workflow change, and the `GroupRepository` is still read only from import-fetch's clone with the maintainer's own access (Q1). The feature adds one module, one rule file, one subcommand and one catalog folder, and changes the catalog model, `classifyPath`, the citations-to-index path (C7), the evidence block (C4), the reviewer notice, propose, the catalog-import skill, init-catalog and the `SampleCatalog` fixture.
+
+### Components
+
+| Component | Responsibility | Serves |
+| --- | --- | --- |
+| **Extract records** `catalog/evidence/<key>.yml` (new catalog folder) | One YAML file per `GroupRepository` the catalog has recorded, in the shape [ADR 0015](../../adr/0015-extract-records-in-the-catalog-feed-the-review-nudge.md) fixes: `schemaVersion: 1`, `repository` (as citations name it), `revision`, `source` (`repository`, `commit`), `exportedOn`, optional `division` (`repository`, `commit`), `facts` (each `id`, `topic`, and for a superseded fact `superseded` with `cause` and `replacedBy`), and `reviews` (each `fact`, `reason`, `reviewer`, `date`). Facts and reviews are sorted by fact number, so the file is byte-stable (Q2). `<key>` is the repository written in lowercase with every run of characters other than letters, digits, dots and hyphens replaced by one hyphen. | B1, B7–B9, B11, Q2 |
+| **Catalog model and paths** `model.mjs`, `paths.mjs` (changed) | `classifyPath` gives `catalog/evidence/<key>.yml` the type `record`, so such a file is no longer an unknown location. `loadCatalog` parses each one into `catalog.records`, keeping YAML errors as findings as it does for the fixed files. | B1, B11, B20 |
+| **Evidence logic** `scripts/catalog/evidence.mjs` (new) | The one counting logic every other part calls, so the nudge, the notice, the index and the evidence block never disagree. `recordFor(records, repository)`; `citationState(citation, records) -> "in-force"|"superseded"|"unrecorded"`, with the cause and replacements for superseded; `rollup(entry, records) -> number|null` (distinct `sourceRepository` values, compared exactly, among fact citations that are not superseded; null for an entry with no fact citations); `awaitingReview(record, entries) -> string[]` (fact ids in force, cited by no entry and covered by no review that is still in force); `isOld(record, now) -> boolean` with `OLD_AFTER_DAYS = 90`, using `daysSince` from `stale-authority`; `evidenceSummary(catalog, now) -> { awaiting, superseded, old, unrecorded }`. Pure functions, no I/O. | B3–B5, B8, B10, B14–B17, Q2, Q5 |
+| **Record shape rule** `rules/extract-records.mjs` (new, errors) | Validates every record against the closed shape of ADR 0015: no unknown field, `schemaVersion` 1, full commits, fact ids of the form F followed by a number with no repeats, topics from the extract reader's `TOPICS`, causes from `SUPERSEDING_CAUSES`, real dates, every review with a reason, a reviewer and a fact the record holds, and a file name matching `<key>` of its `repository` with no two records for one repository. These are the only errors a record can raise (B11). | B11 |
+| **Evidence review rule** `rules/evidence-review.mjs` (new, warnings only) | Rule id `evidence-review`. From `evidenceSummary`: one warning per group with facts awaiting review, naming the count, the first ten ids and catalog-import as the way to review them (B3); one warning per entry and superseded fact, naming the cause, replacements and import-compare (B4); one warning per old group, naming `exportedOn`, the age, a re-export and a re-record (B5). Every finding is made with severity `warning`, which reports without failing ([ADR 0015](../../adr/0015-extract-records-in-the-catalog-feed-the-review-nudge.md)); a test asserts that no finding this rule returns is an error. A record's `division`, when present, is named in each message (B9). | B3–B5, B9, B12, B13, Q3 |
+| **import-record** (new subcommand, C12) | `node scripts/catalog.mjs import-record --fetched <folder>` reads the extract with the existing reader and writes or replaces the group's record in the working tree: revision from the fetch manifest, `exportedOn` from `git log -1 --format=%cs <revision> -- content/_repository` in the clone, facts from every page, and the existing record's reviews kept only for facts still in force (B1, B8). `--review F7 --reason "<text>" --reviewer <login>` adds one `FactReview` dated today in UTC and refuses a missing reason or a fact not in force (B7). It reads the group's division section through one isolated function that returns null until confluence-ontology-import#112 fixes that section's format (B9). It refuses a fetch with no extract and never uses the network. | B1, B7–B9, Q1, Q2 |
+| **propose** (C10, changed) | With `--fetched`, runs import-record's writer for that fetch before bringing the generated text into step, so the record is committed with the drafts that cite it (B2). | B2 |
+| **Evidence block** (C4, changed) | `renderEvidence(entry, records)` opens the block with "Cited by N source repositories" from `rollup`, with "1 source repository" and "no source repository with a fact in force" for one and none (B17). Because the block now depends on records, refreshing a record can change entry text; `build` brings it into step and the existing generated-text check catches a record committed without it. Entries with no fact citations are unchanged (B16). | B16, B17, B20 |
+| **Index builder and schema** (C7, changed) | Each entry record gains the optional integer `citedBySourceRepositories` from `rollup`, absent when `rollup` is null (B14–B16). `FORMAT_VERSION` moves to 1.3.0; the schema and `docs/semantic-index-format.md` gain the field. The snapshot maps entry fields one by one and never copies it, so the `CatalogSnapshot` is unchanged ([ADR 0016](../../adr/0016-cited-by-rollup-in-the-index-not-the-snapshot.md)). Search reads neither the field nor the records (B18). | B14–B16, B18, B20, Q4 |
+| **Reviewer notice** `notice.mjs` (changed) | `buildNotice` takes the head catalog's records and the time, and adds one line from `evidenceSummary` when any count is not zero: facts awaiting review, citations of superseded facts, old groups, and groups cited but unrecorded (B6, B10). The notice applies whenever that line does, so a pull request with nothing else to notice still gets it. | B6, B10, Q3 |
+| **catalog-import skill** (C12, changed) | After import-fetch, runs import-record so every import leaves an up-to-date record; offers `--review` for a fact the maintainer rejects, asking for the reason; still shows no count or nudge state when asking for a strength (B19). | B1, B7, B19 |
+| **init-catalog and sample** (changed) | `test/fixtures/sample-catalog/` gains `catalog/evidence/` with one record for the sample's invented group, holding a fact awaiting review and one `FactReview`; init-catalog removes every file under `catalog/evidence/` with the rest of the sample. | B21 |
+
+### Structure
+
+```mermaid
+flowchart LR
+  G[GroupRepository clone] --> F[import-fetch] --> R[import-record]
+  R --> X[catalog/evidence records]
+  P[propose --fetched] --> R
+  X --> M[catalog model]
+  E[entry sources] --> M
+  M --> L[Evidence logic]
+  L --> W[evidence-review rule: warnings]
+  L --> N[Reviewer notice line]
+  L --> B[Evidence block: Cited by N]
+  L --> I[Index 1.3.0: citedBySourceRepositories]
+  I -. field not mapped .-> S[CatalogSnapshot unchanged]
+  M --> V[extract-records rule: shape errors]
+```
+
+### Deployment and runtime
+
+| Environment | Where and how it runs | Who can reach it |
+| --- | --- | --- |
+| Local | Unchanged: Node 24 from a clone, or the Compose service. import-fetch, import-record and propose run here with the maintainer's own Git access to the `GroupRepository`. Local validation prints the same warnings. | The maintainer. |
+| CI | Unchanged workflows: `catalog-check` runs the two new rules and posts the notice with its evidence line; `publish-index` builds the 1.3.0 index and the unchanged snapshot. Neither reads a `GroupRepository`. | Maintainers and reviewers, through check results and the notice. |
+| Published | Unchanged: index releases. The count is public to the index's readers; the records stay in the catalog's repository. | Anyone with read access to the catalog's repository. |
+
+| Concern | Local | CI | Published |
+| --- | --- | --- | --- |
+| `GroupRepository` read | Existing import-fetch clone, maintainer's own credentials | Not used | Not applicable |
+| Evidence state | Written by import-record into `catalog/evidence/` | Read from the catalog at the pull request's head | Count only, in the index |
+| Clock for "old" | The machine's clock, injected for tests | The runner's clock | Not applicable |
+| Division section of a group | Read from the clone once confluence-ontology-import#112 fixes its format | Read from the record | Not published |
+
+### Architect's calls
+
+- **No questions were needed on deployment.** Nothing new is hosted, scheduled or credentialed; the change is in commands maintainers already run and checks that already run.
+- **The evidence lives in the catalog as reviewed records** rather than in pull-request descriptions or a CI credential (ADR 0015). A record is as fresh as the last fetch, which is exactly what the old-extract warning nudges.
+- **Records are YAML in their own catalog folder**, like the catalog's other settings files, rather than frontmatter on entries, because one record serves many entries and many records can serve one entry.
+- **The rollup is an index field and an evidence-block line only**; the snapshot transform's field-by-field mapping keeps it out without new code (ADR 0016).
+- **The division section is read through one isolated function** that returns null until confluence-ontology-import#112's architecture fixes the format, so this feature's build never waits on that feature. The plan puts B9 in its own last increment.
+- **90 days is a constant**, as `stale-authority`'s 180 is, not a setting; a catalog that needs another value can propose one later.
+- **Catalog content pull requests keep carrying no Narrative sections**; only this feature's own pull requests do.
+
+### Traceability
+
+| Id | Served by |
+| --- | --- |
+| B1 | import-record, Extract records, catalog-import skill |
+| B2 | propose `--fetched` |
+| B3 | Evidence logic `awaitingReview`, Evidence review rule |
+| B4 | Evidence logic `citationState`, Evidence review rule |
+| B5 | Evidence logic `isOld`, Evidence review rule |
+| B6 | Reviewer notice, Evidence logic `evidenceSummary` |
+| B7 | import-record `--review`, catalog-import skill, Extract records |
+| B8 | import-record (keeps reviews in force only), Evidence logic |
+| B9 | import-record division reader, Extract records `division`, Evidence review rule messages |
+| B10 | Evidence logic `unrecorded`, Reviewer notice |
+| B11 | Record shape rule, Catalog model |
+| B12 | Evidence review rule (warnings only), existing `catalog-check` |
+| B13 | Evidence review rule, existing local validate output |
+| B14 | Evidence logic `rollup`, Index builder |
+| B15 | Evidence logic `citationState`, Index builder |
+| B16 | Index builder (field absent), Evidence block (no block) |
+| B17 | Evidence block, Evidence logic `rollup` |
+| B18 | Search unchanged (reads neither), test over two catalogs |
+| B19 | catalog-import skill |
+| B20 | Index builder, snapshot mapping, existing tests |
+| B21 | Sample fixture, init-catalog |
+| Q1 | import-record (reads only the clone), no network code in Evidence logic or rules |
+| Q2 | Extract records sorted shape, Evidence logic (pure, clock injected) |
+| Q3 | Evidence review rule (one finding per group or per entry and fact), Reviewer notice (one line) |
+| Q4 | Existing test suite, unchanged except the index format version |
+| Q5 | Evidence logic (indexes citations once per run), timing test |
+
+### Decisions
+
+- [ADR 0015 — Extract records in the catalog feed the review nudge](../../adr/0015-extract-records-in-the-catalog-feed-the-review-nudge.md)
+- [ADR 0016 — Cited-by rollup in the index, not the snapshot](../../adr/0016-cited-by-rollup-in-the-index-not-the-snapshot.md)
