@@ -80,22 +80,19 @@ test("B7: --review records a FactReview with the reason, the reviewer and the da
   assert.deepEqual(validateCatalog({ head: loadCatalog(workingTreeSource(catalog.root)) }).errors, []);
 });
 
-test("B7: a review needs a reason and a reviewer, and is refused for a superseded or unknown fact, or a group with no record", async () => {
+test("B7: a review is refused for an unknown fact, a malformed id, or a group with no record", async () => {
   const { catalog, fetch, group, path } = setup();
   const review = (fact, reason = "Not relevant to any entry.") => importRecord(catalog.root, ["--repository", group.root, "--review", fact, "--reason", reason, "--reviewer", "a-maintainer", "--date", "2026-12-20"]);
   assert.equal((await review("F5")).stderr, `The catalog holds no record of ${group.root}. Run import-record --fetched <folder> first.\n`);
   await importRecord(catalog.root, ["--fetched", fetch()]);
   const before = readFileSync(join(catalog.root, path), "utf8");
-  assert.equal((await review("F5", "  ")).code, EXIT.ERROR);
-  assert.equal((await importRecord(catalog.root, ["--repository", group.root, "--review", "F5", "--reason", "x"])).code, EXIT.ERROR);
-  const superseded = await review("F2");
-  assert.equal(superseded.code, EXIT.FAILED);
-  assert.equal(superseded.stderr, `F2 is superseded in the record of ${group.root}; a superseded fact needs no review.\n`);
-  assert.equal((await review("F40")).stderr, `The record of ${group.root} holds no F40, so it cannot be reviewed.\n`);
+  assert.equal((await review("5")).code, EXIT.ERROR);
+  assert.equal((await importRecord(catalog.root, ["--review", "F5"])).code, EXIT.ERROR);
+  assert.equal((await review("F40")).stderr, `The record of ${group.root} holds no F40, so nothing was recorded.\n`);
   assert.equal(readFileSync(join(catalog.root, path), "utf8"), before);
 });
 
-test("B8: refreshing the record keeps reviews of facts still in force and drops a review of a fact now superseded", async () => {
+test("B8: refreshing the record keeps every review, including one of a fact now superseded", async () => {
   const { catalog, fetch, group, path } = setup();
   await importRecord(catalog.root, ["--fetched", fetch()]);
   for (const fact of ["F3", "F5"]) {
@@ -103,12 +100,12 @@ test("B8: refreshing the record keeps reviews of facts still in force and drops 
   }
   group.commit(extractFiles("v2"), "re-export");
   const result = await importRecord(catalog.root, ["--fetched", fetch()]);
-  assert.match(result.stdout, /: 6 facts, 3 in force, 1 reviews kept,/);
+  assert.match(result.stdout, /: 6 facts, 3 in force, 2 reviews kept,/);
   const text = readFileSync(join(catalog.root, path), "utf8");
   assert.match(text, new RegExp(`  commit: "${V2}"`));
   assert.match(text, /  - \{id: "F3", topic: "storage", superseded: \{cause: "lines-changed", replacedBy: \["F6"\]\}\}\n/);
   assert.match(text, /  - \{id: "F6", topic: "storage"\}\n/);
-  assert.match(text, /\nreviews:\n  - \{fact: "F5", reason: "Reviewed F5\.", reviewer: "a-maintainer", date: "2026-12-20"\}\n$/);
+  assert.match(text, /\nreviews:\n  - \{fact: "F3", reason: "Reviewed F3\.", reviewer: "a-maintainer", date: "2026-12-20"\}\n  - \{fact: "F5", reason: "Reviewed F5\.", reviewer: "a-maintainer", date: "2026-12-20"\}\n$/);
 });
 
 test("B1: a fetch with no extract, or with a page the reader refuses, records nothing", async () => {

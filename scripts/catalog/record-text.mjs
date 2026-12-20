@@ -18,8 +18,8 @@ const NESTED_LINE = new RegExp(String.raw`^  ([A-Za-z]+): (${STRING})$`);
 /** A fact line. */
 const FACT_LINE = new RegExp(String.raw`^  - \{id: (${STRING}), topic: (${STRING})(?:, superseded: \{cause: (${STRING}), replacedBy: \[((?:${STRING}(?:, ${STRING})*)?)\]\})?\}$`);
 
-/** A review line. */
-const REVIEW_LINE = new RegExp(String.raw`^  - \{fact: (${STRING}), reason: (${STRING}), reviewer: (${STRING}), date: (${STRING})\}$`);
+/** A review line; a review may leave out its reason, its reviewer and its date (B7, B23). */
+const REVIEW_LINE = new RegExp(String.raw`^  - \{fact: (${STRING})(?:, reason: (${STRING}))?(?:, reviewer: (${STRING}))?(?:, date: (${STRING}))?\}$`);
 
 /**
  * Reads a record in import-record's own layout.
@@ -84,7 +84,11 @@ function readLayout(text) {
   else if (lines[at] === "reviews:") {
     at += 1;
     for (let match = REVIEW_LINE.exec(lines[at] ?? ""); match !== null; match = REVIEW_LINE.exec(lines[at] ?? "")) {
-      record.reviews.push({ fact: JSON.parse(match[1]), reason: JSON.parse(match[2]), reviewer: JSON.parse(match[3]), date: JSON.parse(match[4]) });
+      const review = { fact: JSON.parse(match[1]) };
+      ["reason", "reviewer", "date"].forEach((field, i) => {
+        if (match[i + 2] !== undefined) review[field] = JSON.parse(match[i + 2]);
+      });
+      record.reviews.push(review);
       at += 1;
     }
     if (record.reviews.length === 0) return null;

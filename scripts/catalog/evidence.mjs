@@ -57,8 +57,36 @@ export function factNumber(id) {
 export const RECORD_HEADER = "# ExtractRecord (ADR 0015): what this GroupRepository's extract held when it was last fetched. Written by node scripts/catalog.mjs import-record, which keeps every review on a refresh; it may also be edited by hand.";
 
 /**
- * Builds a group's record from a fetch of its extract (B1). Reviews of the record it replaces are
- * kept for facts still in force and dropped for the rest (B8).
+ * @param {string} id  A fact id, or anything a hand-written review gives as one.
+ * @returns {number} Its number for sorting; Infinity when it is not a fact id, so such reviews sort
+ *   last, in the order they were written.
+ */
+function reviewOrder(id) {
+  return typeof id === "string" && FACT_ID.test(id) ? factNumber(id) : Infinity;
+}
+
+/**
+ * @param {Record<string, any>} review  A review as a record holds it.
+ * @returns {Record<string, any>} Its fact and whichever of reason, reviewer and date it has, in
+ *   the order they are written.
+ */
+function reviewFields(review) {
+  return Object.fromEntries(REVIEW_FIELDS.filter((field) => review[field] !== undefined && review[field] !== null).map((field) => [field, review[field]]));
+}
+
+/**
+ * Sorts reviews by fact number, keeping the written order among equals.
+ * @param {Record<string, any>[]} reviews
+ * @returns {Record<string, any>[]} A new sorted list.
+ */
+export function sortReviews(reviews) {
+  return [...reviews].sort((a, b) => reviewOrder(a.fact) - reviewOrder(b.fact));
+}
+
+/**
+ * Builds a group's record from a fetch of its extract (B1). Every review of the record it replaces
+ * is kept, whatever has happened to its fact (B8); only an entry that is not a mapping with a fact
+ * cannot be written back and is left out.
  * @param {object} input
  * @param {string} input.repository  The GroupRepository as citations name it.
  * @param {string} input.revision    The full commit fetched.
@@ -76,11 +104,11 @@ export function recordFromExtract({ repository, revision, extract, exportedOn, d
     .flatMap((page) => page.facts.map((fact) => ({ id: fact.id, topic: page.topic, superseded: fact.superseded })))
     .sort((a, b) => factNumber(a.id) - factNumber(b.id))
     .map(({ id, topic, superseded }) => (superseded === null ? { id, topic } : { id, topic, superseded: { cause: superseded.cause, replacedBy: [...superseded.replacements] } }));
-  const inForce = new Set(facts.filter((fact) => fact.superseded === undefined).map((fact) => fact.id));
-  const reviews = (Array.isArray(previous?.reviews) ? previous.reviews : [])
-    .filter((review) => inForce.has(review?.fact))
-    .map(({ fact, reason, reviewer, date }) => ({ fact, reason, reviewer, date }))
-    .sort((a, b) => factNumber(a.fact) - factNumber(b.fact));
+  const reviews = sortReviews(
+    (Array.isArray(previous?.reviews) ? previous.reviews : [])
+      .filter((review) => review !== null && typeof review === "object" && !Array.isArray(review) && typeof review.fact === "string")
+      .map(reviewFields),
+  );
   return {
     schemaVersion: RECORD_VERSION,
     repository,
@@ -106,7 +134,7 @@ export function renderRecord(record) {
     const sup = superseded === undefined ? "" : `, superseded: {cause: ${q(superseded.cause)}, replacedBy: [${superseded.replacedBy.map(q).join(", ")}]}`;
     return `  - {id: ${q(id)}, topic: ${q(topic)}${sup}}`;
   };
-  const review = ({ fact: id, reason, reviewer, date }) => `  - {fact: ${q(id)}, reason: ${q(reason)}, reviewer: ${q(reviewer)}, date: ${q(date)}}`;
+  const review = (item) => `  - {${REVIEW_FIELDS.filter((field) => item[field] !== undefined).map((field) => `${field}: ${q(item[field])}`).join(", ")}}`;
   return [
     RECORD_HEADER,
     `schemaVersion: ${record.schemaVersion}`,

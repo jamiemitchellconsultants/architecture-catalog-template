@@ -1,22 +1,24 @@
 // import-record: writes the ExtractRecord of a fetched GroupRepository into the catalog's working
 // tree (B1, ADR 0015), so the catalog's own checks can nudge maintainers about evidence awaiting
-// review without any access to the group. With --review it records a maintainer's FactReview of a
-// fact they decided supports no entry (B7). It reads only the fetched clone and never uses the
-// network (Q1).
+// review without any access to the group. With --review it records a maintainer's FactReview of
+// one or more facts they decided support no entry, or of every fact awaiting review (B7). A refresh
+// keeps every review (B8). It reads only the fetched clone and never uses the network (Q1).
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { EXIT, parseOptions, UsageError } from "../cli.mjs";
 import { EXTRACT_DIR, readExtract } from "../extract.mjs";
-import { FACT_ID, recordFromExtract, recordKey, renderRecord, factNumber } from "../evidence.mjs";
+import { awaitingReview, FACT_ID, recordFromExtract, recordKey, renderRecord, sortReviews } from "../evidence.mjs";
 import { git } from "../git.mjs";
 import { readManifest } from "../import-fetch.mjs";
+import { loadCatalog } from "../model.mjs";
 import { recordPath } from "../paths.mjs";
 import { isRealDate } from "../rules/extract-records.mjs";
+import { workingTreeSource } from "../sources.mjs";
 
 /** One line for the help text. */
-export const summary = "Record what a fetched group repository's extract holds, or a maintainer's review of one fact, in catalog/evidence/.";
+export const summary = "Record what a fetched group repository's extract holds, or a maintainer's review of facts, in catalog/evidence/.";
 
 /**
  * The date of the last commit at the revision that changed the extract.
@@ -54,8 +56,8 @@ function readRecord(path) {
 }
 
 /**
- * Writes the record of a fetch into the catalog's working tree, keeping the reviews of facts still
- * in force (B1, B8).
+ * Writes the record of a fetch into the catalog's working tree, keeping every review of the record
+ * it replaces (B1, B8).
  * @param {{dir: string, cwd: string}} input  dir is the fetched clone; cwd the catalog's clone.
  * @returns {{path: string, record: Record<string, any>}} path is repository-relative.
  * @throws {Error} When the fetch holds no extract, or any part of it was refused (Q2).
@@ -84,29 +86,74 @@ export function writeRecordFromFetch({ dir, cwd }) {
 }
 
 /**
- * Adds one FactReview to a group's record (B7).
- * @param {{cwd: string, repository: string, fact: string, reason: string, reviewer: string, date: string}} input
- * @returns {string} The record's repository-relative path.
- * @throws {Error} When the group has no record, or the record does not hold the fact in force.
+ * The reviewer a review names when the maintainer gives none: their Git user name (B7).
+ * @param {string} cwd  The catalog's clone.
+ * @returns {string|null} The name, or null when Git has none configured.
  */
-export function addReview({ cwd, repository, fact, reason, reviewer, date }) {
-  const path = recordPath(recordKey(repository));
-  const record = readRecord(join(cwd, path));
-  if (record === null) throw new Error(`The catalog holds no record of ${repository}. Run import-record --fetched <folder> first.`);
-  const held = (Array.isArray(record.facts) ? record.facts : []).find((item) => item?.id === fact);
-  if (held === undefined) throw new Error(`The record of ${repository} holds no ${fact}, so it cannot be reviewed.`);
-  if (held.superseded !== undefined) throw new Error(`${fact} is superseded in the record of ${repository}; a superseded fact needs no review.`);
-  const reviews = (Array.isArray(record.reviews) ? record.reviews : []).filter((review) => review?.fact !== fact);
-  reviews.push({ fact, reason, reviewer, date });
-  reviews.sort((a, b) => factNumber(a.fact) - factNumber(b.fact));
-  writeFileSync(join(cwd, path), renderRecord({ ...record, reviews }));
-  return path;
+export function gitUserName(cwd) {
+  try {
+    const name = git(["config", "user.name"], { cwd }).trim();
+    return name === "" ? null : name;
+  } catch {
+    return null;
+  }
 }
 
 /**
- * Records a fetch, or a review of one fact.
- * @param {string[]} argv  Either --fetched <folder>; or --repository <group> --review <fact id>
- *   --reason <text> --reviewer <login>, with --date <YYYY-MM-DD> defaulting to today in UTC.
+ * The facts of a group's record that await review, as the catalog's checks count them (B3, B7).
+ * @param {string} cwd  The catalog's clone.
+ * @param {string} path  The record's repository-relative path.
+ * @returns {string[]} Fact ids, sorted by number.
+ */
+function awaitingIn(cwd, path) {
+  const catalog = loadCatalog(workingTreeSource(cwd));
+  const record = (catalog.extractRecords ?? []).find((item) => item.path === path && item.data !== null);
+  return record === undefined ? [] : awaitingReview(record, catalog.entries ?? []);
+}
+
+/**
+ * Adds a FactReview of each named fact to a group's record, replacing any earlier review of the
+ * same fact (B7). A superseded fact can be reviewed; its review is kept as history.
+ * @param {{cwd: string, repository: string, facts: string[]|"awaiting", reason?: string, reviewer: string, date: string}} input
+ *   facts is a list of fact ids, or "awaiting" for every fact now awaiting review; reason is optional.
+ * @returns {{path: string, facts: string[], superseded: string[]}} The record's repository-relative
+ *   path, the facts reviewed (none when nothing awaits review), and which of them are superseded.
+ * @throws {Error} When the group has no record, or the record does not hold a named fact; nothing
+ *   is written then.
+ */
+export function addReviews({ cwd, repository, facts, reason, reviewer, date }) {
+  const path = recordPath(recordKey(repository));
+  const record = readRecord(join(cwd, path));
+  if (record === null) throw new Error(`The catalog holds no record of ${repository}. Run import-record --fetched <folder> first.`);
+  const held = new Map((Array.isArray(record.facts) ? record.facts : []).filter((item) => typeof item?.id === "string").map((item) => [item.id, item]));
+  const chosen = facts === "awaiting" ? awaitingIn(cwd, path) : facts;
+  const missing = chosen.filter((fact) => !held.has(fact));
+  if (missing.length > 0) throw new Error(`The record of ${repository} holds no ${missing.join(", ")}, so nothing was recorded.`);
+  if (chosen.length === 0) return { path, facts: [], superseded: [] };
+  const named = new Set(chosen);
+  const kept = (Array.isArray(record.reviews) ? record.reviews : []).filter((review) => !named.has(review?.fact));
+  const added = chosen.map((fact) => (reason === undefined ? { fact, reviewer, date } : { fact, reason, reviewer, date }));
+  writeFileSync(join(cwd, path), renderRecord({ ...record, reviews: sortReviews([...kept, ...added]) }));
+  return { path, facts: chosen, superseded: chosen.filter((fact) => held.get(fact).superseded !== undefined) };
+}
+
+/**
+ * @param {string} value  The --review value.
+ * @returns {string[]|"awaiting"} The fact ids it names, or "awaiting".
+ * @throws {UsageError} When it is neither awaiting nor fact ids separated by commas.
+ */
+function reviewTargets(value) {
+  if (value.trim() === "awaiting") return "awaiting";
+  const ids = value.split(",").map((id) => id.trim());
+  if (ids.some((id) => !FACT_ID.test(id))) throw new UsageError(`--review takes fact ids such as F12, separated by commas, or awaiting; found "${value}"`);
+  return [...new Set(ids)];
+}
+
+/**
+ * Records a fetch, or a review of facts.
+ * @param {string[]} argv  Either --fetched <folder>; or --repository <group> --review <fact ids or
+ *   awaiting>, with an optional --reason <text>, --reviewer <name> defaulting to the Git user name,
+ *   and --date <YYYY-MM-DD> defaulting to today in UTC.
  * @param {import("../types.mjs").Io} io
  * @returns {Promise<number>} EXIT.OK with the record's path on stdout; EXIT.FAILED with why on
  *   stderr and nothing written.
@@ -123,7 +170,7 @@ export async function run(argv, io) {
   });
   const reviewing = values.review !== undefined;
   if (!reviewing) {
-    if (values.fetched === undefined) throw new UsageError("--fetched <folder> is required, or --repository with --review, --reason and --reviewer");
+    if (values.fetched === undefined) throw new UsageError("--fetched <folder> is required, or --repository with --review");
     try {
       const { path, record } = writeRecordFromFetch({ dir: values.fetched, cwd: io.cwd });
       const inForce = record.facts.filter((fact) => fact.superseded === undefined).length;
@@ -134,17 +181,21 @@ export async function run(argv, io) {
       return EXIT.FAILED;
     }
   }
-  if (values.repository === undefined || values.reason === undefined || values.reviewer === undefined) {
-    throw new UsageError("--review needs --repository <group>, --reason <text> and --reviewer <login>");
-  }
-  if (!FACT_ID.test(values.review)) throw new UsageError(`--review takes a fact id such as F12; found "${values.review}"`);
-  if (values.reason.trim() === "") throw new UsageError("--reason must say why the fact supports no entry");
-  if (values.reviewer.trim() === "") throw new UsageError("--reviewer must name who reviewed it");
+  if (values.repository === undefined) throw new UsageError("--review needs --repository <group>");
+  const facts = reviewTargets(values.review);
+  const reason = values.reason === undefined || values.reason.trim() === "" ? undefined : values.reason.trim();
+  const reviewer = values.reviewer === undefined || values.reviewer.trim() === "" ? gitUserName(io.cwd) : values.reviewer.trim();
+  if (reviewer === null) throw new UsageError("--reviewer <name> is needed, because Git has no user.name to name you by");
   const date = values.date ?? new Date().toISOString().slice(0, 10);
   if (!isRealDate(date)) throw new UsageError(`--date takes a date as YYYY-MM-DD; found "${date}"`);
   try {
-    const path = addReview({ cwd: io.cwd, repository: values.repository, fact: values.review, reason: values.reason.trim(), reviewer: values.reviewer.trim(), date });
-    io.stdout(`${path}: ${values.review} reviewed by ${values.reviewer.trim()} on ${date}\n`);
+    const done = addReviews({ cwd: io.cwd, repository: values.repository, facts, reason, reviewer, date });
+    if (done.facts.length === 0) {
+      io.stdout(`${done.path}: no fact of ${values.repository} awaits review, so nothing was recorded\n`);
+      return EXIT.OK;
+    }
+    const note = done.superseded.length === 0 ? "" : ` (${done.superseded.join(", ")} ${done.superseded.length === 1 ? "is" : "are"} already superseded, so ${done.superseded.length === 1 ? "its review is" : "their reviews are"} kept as history)`;
+    io.stdout(`${done.path}: ${done.facts.join(", ")} reviewed by ${reviewer} on ${date}${note}\n`);
     return EXIT.OK;
   } catch (error) {
     io.stderr(`${error.message}\n`);
