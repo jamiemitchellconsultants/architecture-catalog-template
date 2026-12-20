@@ -101,7 +101,7 @@ export function defaultTitle(entries) {
  *   --mandate-file <file>, the statement, from the maintainer or a cited source, that a Required
  *   entry's choice is mandatory, which the description quotes (B25); --fetched <folder>, the folder
  *   import-fetch made, from which the description shows whether each cited fact was confirmed (B17)
- *   and the group's ExtractRecord is refreshed (B2);
+ *   and the group's ExtractRecord is refreshed (B2); --no-record, which leaves that record as it is (B2);
  *   --dry-run, which stops after validation, on the current branch, and prints the description.
  * @param {import("../types.mjs").Io} io
  * @returns {Promise<number>} EXIT.OK when the pull request is open (or the dry run passed);
@@ -122,6 +122,7 @@ export async function run(argv, io) {
     "mandate-file": { type: "string" },
     "unreadable-file": { type: "string" },
     fetched: { type: "string" },
+    "no-record": { type: "boolean", default: false },
     "dry-run": { type: "boolean", default: false },
   });
   if (!values.branch) throw new UsageError("--branch <name> is required, for example --branch catalog/add-retry-with-backoff");
@@ -181,7 +182,9 @@ export async function run(argv, io) {
   }
 
   if (!values["dry-run"] && !onBranch) run("switch", "--quiet", "--create", values.branch);
-  if (values.fetched !== undefined) io.stdout(refreshRecord(resolve(cwd, values.fetched), cwd));
+  if (values.fetched !== undefined) {
+    io.stdout(values["no-record"] ? "The extract record was left as it is, as --no-record asks.\n" : refreshRecord(resolve(cwd, values.fetched), cwd));
+  }
   await build([], io);
   const changes = changesBetween(mergeBase, null, cwd);
   const head = loadCatalog(workingTreeSource(cwd));
