@@ -413,12 +413,12 @@ test("B22: a Required entry is positive: it needs a description and agent consid
   assert.match(notice.out, /Reject it if you judge its description or agent considerations too short/);
 });
 
-test("B23: the index records Required as format 1.2.0, valid against the v1 schema, and the format document says readers tolerate unknown strengths", async () => {
+test("B23: the index records Required as format 1.3.0, valid against the v1 schema, and the format document says readers tolerate unknown strengths", async () => {
   const clone = acceptanceClone();
   clone.write(contractSamples());
   commitAll(clone);
   const { index } = await buildLocalIndex(clone.root);
-  assert.equal(index.formatVersion, "1.2.0");
+  assert.equal(index.formatVersion, "1.3.0");
   assert.equal(entryRecord(index, "house-identity-provider").strength, "Required");
   const ajv = new Ajv2020({ allErrors: true, strict: false });
   addFormats(ajv);

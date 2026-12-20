@@ -23,6 +23,9 @@ Format 1.2.0 added four optional fields to a repository citation that cites an `
 `fact`, `sourceRepository`, `sourceCommit` and `sourceLocations`. A 1.1.0 index has none of them,
 and is still valid against this schema.
 
+Format 1.3.0 added the optional `citedBySourceRepositories` to an entry record that cites an
+`ExtractedFact`. A 1.2.0 index has none of them, and is still valid against this schema.
+
 ## Top-level fields
 
 | Field | Type | Meaning |
@@ -69,6 +72,7 @@ A record whose `type` is `entry` describes one `ArchitecturePattern` or `Technol
 | `includedBy` | list of ids | Derived: the patterns that include this entry. |
 | `alternatives` | list | Derived: the entries recorded as alternatives to this one, each with its `id` and `strength`. |
 | `sources` | list | Every `SourceCitation` the entry gives, as described below. |
+| `citedBySourceRepositories` | number | From 1.3.0, and only on an entry that cites an `ExtractedFact`. How many distinct `sourceRepository` values its fact citations name, compared exactly as written, leaving out each citation of a fact that the catalog's `ExtractRecord` for its group shows superseded. It can be 0. It counts source repositories, not systems, and it is evidence of practice: it never sets, suggests or orders the entry's strength. The `CatalogSnapshot` does not carry it. |
 
 Each item of `sources` is either an external reference or a path in a group repository:
 
@@ -160,7 +164,7 @@ contract's check, and the release description names the commit of the check that
 
 ```json
 {
-  "formatVersion": "1.2.0",
+  "formatVersion": "1.3.0",
   "catalogRevision": "0123456789abcdef0123456789abcdef01234567",
   "repository": "example-org/architecture-catalog",
   "generatedAt": "2026-12-05T10:00:00.000Z",

@@ -2,9 +2,11 @@
 // it can be published (B12, B19, B50, Q6, ADR 0004). Each entry's record carries its links both
 // ways and each of its domains with the authority and contact route (B21, B24, B38, B39, B46).
 // Each embedder adds one vector set, carrying its search thresholds from catalog/search.yml (C6).
-// Every SourceCitation reaches its entry's record in full (B59).
+// Every SourceCitation reaches its entry's record in full (B59). An entry that cites facts also
+// carries its cited-by rollup, citedBySourceRepositories, from format 1.3.0 (ADR 0016).
 
 import { encodeVector } from "./embedders/vectors.mjs";
+import { readableRecords, rollup } from "./evidence.mjs";
 import { findSection, sectionText } from "./markdown.mjs";
 import { deriveRelationships, domainAuthority, domainConcerns, domainMap, readableDomains, readableEntries } from "./model.mjs";
 import { FILES } from "./paths.mjs";
@@ -13,7 +15,7 @@ import { indexValidator } from "./schema.mjs";
 import { byKey } from "./order.mjs";
 
 /** The format version this builder writes. */
-export const FORMAT_VERSION = "1.2.0";
+export const FORMAT_VERSION = "1.3.0";
 
 /**
  * Copies the ApplicabilityVocabulary into the index's catalog block (B4, ADR 0007).
@@ -137,10 +139,12 @@ export async function buildIndex({ catalog, revision, repository, generatedAt = 
   const relationships = deriveRelationships(catalog);
   const entries = [...readableEntries(catalog)].sort(byKey((entry) => entry.id));
   const strengths = new Map(entries.map((entry) => [entry.id, entry.doc.frontmatter.strength]));
+  const extractRecords = readableRecords(catalog);
   const entryRecords = entries.map((entry) => {
     const { frontmatter } = entry.doc;
     const isPattern = entry.kind === "ArchitecturePattern";
     const derived = relationships.get(entry.id) ?? { includedBy: [], alternatives: [] };
+    const citedBy = rollup(entry, extractRecords);
     return {
       type: "entry",
       key: `entry:${entry.id}`,
@@ -165,6 +169,7 @@ export async function buildIndex({ catalog, revision, repository, generatedAt = 
       includedBy: derived.includedBy,
       alternatives: derived.alternatives.map((id) => ({ id, strength: strengths.get(id) })),
       sources: sourceRecords(frontmatter.sources),
+      ...(citedBy === null ? {} : { citedBySourceRepositories: citedBy }),
     };
   });
   const domainFiles = [...readableDomains(catalog)].sort(byKey((domain) => domain.id));

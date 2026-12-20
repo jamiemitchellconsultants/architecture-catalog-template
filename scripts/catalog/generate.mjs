@@ -5,10 +5,13 @@
 // domains with no authority yet with how many entries each holds, so the gaps are visible (B47).
 // An entry that cites ExtractedFact items also gets an "Evidence of practice" block after its "Who
 // to ask" block, listing what a SourceRepository contained, never as a recommendation (B14). An
-// entry with no such citation gets no block, so its text is unchanged (B22).
+// entry with no such citation gets no block, so its text is unchanged (B22). The block opens with
+// how many source repositories cite a fact still in force, the same count the SemanticIndex
+// carries (B17, ADR 0016).
 
 import { generatedMarkers, readGeneratedBlock, replaceGeneratedBlock } from "./markdown.mjs";
 import { domainAuthority, domainMap, readableDomains, readableEntries } from "./model.mjs";
+import { readableRecords, rollup } from "./evidence.mjs";
 import { FILES } from "./paths.mjs";
 import { byKey, compareOrdinal } from "./order.mjs";
 
@@ -74,13 +77,16 @@ export function renderWhoToAsk(entry, catalog) {
 }
 
 /**
- * Renders the content of an entry's "Evidence of practice" block: one line for each source that
- * cites an ExtractedFact, in the entry's order (B14).
+ * Renders the content of an entry's "Evidence of practice" block: a line saying how many source
+ * repositories cite a fact still in force (B17), then one line for each source that cites an
+ * ExtractedFact, in the entry's order (B14).
  * @param {import("./types.mjs").EntryFile} entry
+ * @param {import("./types.mjs").RecordFile[]} [records]  From readableRecords; [] when the catalog
+ *   holds no ExtractRecord, so every citation counts.
  * @returns {string} Markdown, starting "**Evidence of practice**", with no trailing newline; "" when
  *   the entry cites no fact.
  */
-export function renderEvidence(entry) {
+export function renderEvidence(entry, records = []) {
   const sources = Array.isArray(entry.doc.frontmatter.sources) ? entry.doc.frontmatter.sources : [];
   const facts = sources.filter((source) => source !== null && typeof source === "object" && Object.hasOwn(source, "fact"));
   if (facts.length === 0) return "";
@@ -90,7 +96,16 @@ export function renderEvidence(entry) {
     const commit = oneLine(source.sourceCommit).slice(0, 7);
     return `- ${oneLine(source.sourceRepository)}: ${where} at ${commit} (fact ${oneLine(source.fact)})`;
   });
-  return ["**Evidence of practice**", "", ...lines, "", EVIDENCE_STATEMENT].join("\n");
+  return ["**Evidence of practice**", "", citedByLine(rollup(entry, records)), "", ...lines, "", EVIDENCE_STATEMENT].join("\n");
+}
+
+/**
+ * @param {number} count  From rollup: the source repositories citing a fact still in force.
+ * @returns {string} The sentence that opens the evidence block's content (B17).
+ */
+export function citedByLine(count) {
+  if (count === 0) return "Cited by no source repository with a fact in force.";
+  return count === 1 ? "Cited by 1 source repository." : `Cited by ${count} source repositories.`;
 }
 
 /**
@@ -215,10 +230,11 @@ export function renderDomainDirectory(catalog) {
  */
 export function generatedFiles(catalog, source) {
   const files = new Map([[FILES.directory, renderDomainDirectory(catalog)]]);
+  const records = readableRecords(catalog);
   for (const entry of readableEntries(catalog)) {
     try {
       const withWho = replaceGeneratedBlock(source.read(entry.path), WHO_TO_ASK, renderWhoToAsk(entry, catalog));
-      files.set(entry.path, placeEvidence(withWho, renderEvidence(entry)));
+      files.set(entry.path, placeEvidence(withWho, renderEvidence(entry, records)));
     } catch (error) {
       throw new Error(`${entry.path}: ${error.message}`);
     }
