@@ -44,6 +44,8 @@ sources:
 
 **Evidence of practice**
 
+Cited by 1 source repository.
+
 - https://github.com/sample-org/booking-service: infra/database.tf lines 4-27 at 9b7d5f3 (fact F2)
 
 This is what a repository contained or declared when it was read. It is evidence of practice, not a recommendation, and it does not set this entry's strength.

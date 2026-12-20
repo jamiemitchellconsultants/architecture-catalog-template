@@ -38,6 +38,8 @@ test("B14: an entry that cites facts shows each one, with the SourceRepository, 
   assert.equal(renderEvidence(entryMap(catalog).get("fare-cache")), [
     "**Evidence of practice**",
     "",
+    "Cited by 1 source repository.",
+    "",
     "- https://github.com/example-org/fare-engine: src/FareRules/Cache.cs lines 3-40; src/FareRules/CacheOptions.cs lines 1-12 at 07e5c3a (fact F3)",
     "",
     EVIDENCE_STATEMENT,
