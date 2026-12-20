@@ -48,6 +48,7 @@ This document records what was asked, what was decided, why, and what followed.
 | [38](#entry-build-division-evidence-review-increment-02-review-nudge-60) | 2026-12-20 | Build: division evidence review, increment 02 review nudge (#60) | product | Report evidence awaiting review as warnings only, through a new `evidence-review` rule and one line in the reviewer notice, from the counting logic in `scripts/catalog/evidence.mjs`, as ADR 0015 and plan #64 set out. |
 | [39](#entry-build-division-evidence-review-increment-03-source-repository-rollup-60) | 2026-12-20 | Build: division evidence review, increment 03 source repository rollup (#60) | product | Carry the count as the optional integer `citedBySourceRepositories` on each entry record with fact citations, at index format 1.3.0, and open the evidence block with the same count, both from one `rollup` function, as ADR 0016 and plan… |
 | [40](#entry-docs-feature-amend-division-evidence-review-to-enable-not-restrict-60) | 2026-12-20 | docs(feature): amend division evidence review to enable, not restrict (#60) | product | Nothing about division evidence can fail a check. Record problems are warnings, and a record the toolkit cannot use is counted as unrecorded, which keeps every output deterministic. |
+| [41](#entry-docs-plan-amend-division-evidence-review-plan-to-enable-not-restrict-60) | 2026-12-20 | docs(plan): amend division evidence review plan to enable, not restrict (#60) | product | A new increment 04 changes the built code in five tasks before the skill and the sample. The skill and the sample, now increment 05, then describe the relaxed behaviour, and the division, now increment 06, reads `divisionEvidence`. |
 
 ---
 
@@ -1195,3 +1196,23 @@ Nothing about division evidence can fail a check. Record problems are warnings, 
 ## Consequences
 
 Maintainers can shape the nudge to their catalog and correct records directly, and no evidence problem ever blocks a pull request; a broken record shows up as warnings and stops influencing counts until fixed. The plan needs an amendment and the merged increments 01 to 03 change in a new build increment: the extract-records rule moves to warnings, import-record and propose gain options, and the rollup lowercases names. The trade-off is that a hand-written mistake is caught only as a warning, which reviewers see in the notice.
+
+---
+
+<a id="entry-docs-plan-amend-division-evidence-review-plan-to-enable-not-restrict-60"></a>
+
+## Entry 41 — 2026-12-20 — docs(plan): amend division evidence review plan to enable, not restrict (#60)
+
+*Kind: product. Status: accepted.*
+
+## Context
+
+The design amendment (PR #72) relaxed the division evidence review after Jamie's review of the decisions: nothing about evidence may block a skilled, trusted maintainer where a warning, a default or a setting will do. Increments 01 to 03 were already built to the old behaviours, the skill and sample increment described them, and the division increment read a provisional `division` key, where confluence-ontology-import ADR 0018 has since fixed `divisionEvidence`.
+
+## Decision
+
+A new increment 04 changes the built code in five tasks before the skill and the sample. The skill and the sample, now increment 05, then describe the relaxed behaviour, and the division, now increment 06, reads `divisionEvidence`. Warnings that a setting changes name that setting. `--review awaiting` reuses the nudge's own counting logic. A review keeps exactly the fields it has.
+
+## Consequences
+
+The remaining build is three increments of 5, 2 and 2 tasks instead of two increments of 2. Increment 04 changes several of this feature's own earlier tests where the amended behaviours change their expectations (B5, B7, B8, B11, B14), and no other existing test. Task numbers 10 to 13 now name different tasks than in the merged plan of PR #64.
