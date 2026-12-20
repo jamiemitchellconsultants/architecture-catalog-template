@@ -48,10 +48,20 @@
  */
 
 /**
+ * One ExtractRecord file under catalog/evidence/ (ADR 0015).
+ * @typedef {object} RecordFile
+ * @property {string} path  Repository-relative path, catalog/evidence/<key>.yml.
+ * @property {string} key   The file name without .yml.
+ * @property {Record<string, any>|null} data  The parsed mapping, or null when it is not valid YAML
+ *   or not a mapping (the problem is in Catalog.problems).
+ */
+
+/**
  * The whole catalog at one point: a working tree or a Git revision.
  * @typedef {object} Catalog
  * @property {EntryFile[]} entries   Every entry, sorted by path.
  * @property {DomainFile[]} domains  Every domain, sorted by path.
+ * @property {RecordFile[]} extractRecords  Every ExtractRecord file, sorted by path (ADR 0015).
  * @property {{dimensions: Record<string, {description?: string, values: string[]}>}|null} vocabulary
  * @property {{name?: string, contactRoute?: string, import?: {unreadableMarkers?: string[]}}} settings
  *   catalog/catalog.yml; import.unreadableMarkers is optional (B58).

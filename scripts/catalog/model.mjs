@@ -105,6 +105,8 @@ export function loadCatalog(source) {
   const entries = [];
   /** @type {import("./types.mjs").DomainFile[]} */
   const domains = [];
+  /** @type {import("./types.mjs").RecordFile[]} */
+  const extractRecords = [];
   /** @type {import("./types.mjs").Finding[]} */
   const problems = [];
   for (const path of files) {
@@ -114,13 +116,15 @@ export function loadCatalog(source) {
       if (doc.error) problems.push(finding("catalog-files", path, "document", doc.error));
       if (place.type === "entry") entries.push({ path, id: place.id, kind: place.kind, doc, links: readLinks(doc) });
       else domains.push({ path, id: place.id, doc });
+    } else if (place.type === "record") {
+      extractRecords.push({ path, key: place.key, data: readYamlFile(source, files, path, problems) });
     } else if (place.type === "unknown") {
       problems.push(
         finding(
           "catalog-files",
           path,
           "location",
-          "the catalog does not read this file: entries go in catalog/patterns/ or catalog/technologies/, domains in catalog/domains/, as <id>.md",
+          "the catalog does not read this file: entries go in catalog/patterns/ or catalog/technologies/, domains in catalog/domains/, as <id>.md, and extract records in catalog/evidence/, as <key>.yml",
         ),
       );
     }
@@ -128,7 +132,7 @@ export function loadCatalog(source) {
   const vocabulary = readYamlFile(source, files, FILES.vocabulary, problems);
   const settings = readYamlFile(source, files, FILES.settings, problems) ?? {};
   const search = readYamlFile(source, files, FILES.search, problems);
-  return { entries, domains, vocabulary, settings, search, files, problems };
+  return { entries, domains, extractRecords, vocabulary, settings, search, files, problems };
 }
 
 /**
