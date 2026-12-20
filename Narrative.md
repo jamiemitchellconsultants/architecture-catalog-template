@@ -43,6 +43,7 @@ This document records what was asked, what was decided, why, and what followed.
 | [33](#entry-docs-catalog-import-never-change-the-group-repository) | 2026-12-19 | docs(catalog-import): never change the group repository | product | A group repository is read-only to the import route, without exception; re-imports are tested against revisions already in its history. |
 | [34](#entry-ci-retire-ai-fingerprint-and-ontology-lint-workflows) | 2026-12-19 | ci: retire ai-fingerprint and ontology-lint workflows | product | Retire both standalone workflows and rely on `feature-gate`. On `main`, remove only `ai-fingerprint` from the required checks, instead of re-running the kit's `pencils-down-github-settings`. |
 | [35](#entry-design-division-evidence-review-and-rollup-60) | 2026-12-20 | Design: division evidence review and rollup (#60) | product | Build the nudge and the rollup as one lite feature on one counting logic. |
+| [36](#entry-plan-division-evidence-review-and-rollup-60) | 2026-12-20 | Plan: division evidence review and rollup (#60) | product | Build in five increments: a walking skeleton that carries a record from fetch to pull request, then the nudge, the rollup, the skill and the sample, and last the division, so the build never waits on #112 and stops for an amendment if… |
 
 ---
 
@@ -1090,3 +1091,23 @@ Build the nudge and the rollup as one lite feature on one counting logic. The ca
 ## Consequences
 
 The nudge works in CI with no new credential, and its state is reviewed catalog content that can be read and corrected. It knows only about groups someone has recorded, and only as freshly as their last fetch, which the old-extract warning and the notice's count of unrecorded groups also nudge. Every import now leaves a record in its pull request, and refreshing a record can change the generated evidence block of the entries citing it. Records hold fact ids and topics, never statements. Index readers get the count additively and the snapshot stays byte-identical, so Pencils Down needs nothing; a later need for the count in the snapshot would be a contract change. The count never sets, suggests or orders strength. Reading a group's division section waits on confluence-ontology-import#112's format and is planned as the last increment so the build never waits on it.
+
+---
+
+<a id="entry-plan-division-evidence-review-and-rollup-60"></a>
+
+## Entry 36 — 2026-12-20 — Plan: division evidence review and rollup (#60)
+
+*Kind: product. Status: accepted.*
+
+## Context
+
+Feature #60's design (ADRs 0015 and 0016) settled that the catalog keeps an `ExtractRecord` per recorded group repository, nudges maintainers with warnings only, and carries a count of source repositories in the `SemanticIndex` and the evidence block but not in the `CatalogSnapshot`. The plan had to cut that into increments a small local model can build one session at a time, meet Q5's budget of two seconds for 100 records of 1,000 facts, and cope with B9 depending on a group configuration format that confluence-ontology-import#112 has not fixed yet.
+
+## Decision
+
+Build in five increments: a walking skeleton that carries a record from fetch to pull request, then the nudge, the rollup, the skill and the sample, and last the division, so the build never waits on #112 and stops for an amendment if #112 fixes another shape. Read records in import-record's own layout with a line reader, falling back to the YAML parser, because the parser alone breaks Q5. Accept that B17 changes the text of the generated evidence block, and with it one existing test of that text, rather than hide the count behind a default.
+
+## Consequences
+
+The build is five sessions, each leaving the catalog buildable, tested and publishable, and existing catalogs with no record behave as before apart from the index format version. A second reader of the record format now exists and must agree with the writer; a test compares the two over every layout import-record writes. The division increment may need amending once #112's architecture merges. Every step of the detailed plan reproduces a proven build, so a build that diverges from it is a reason to stop and raise it.
