@@ -137,6 +137,16 @@ export function isReadableRecord(record) {
 }
 
 /**
+ * A repository name as every comparison here sees it: in lowercase, as GitHub compares repository
+ * names (B14).
+ * @param {unknown} repository  A repository as a record or citation writes it.
+ * @returns {string} The name in lowercase.
+ */
+export function sameName(repository) {
+  return String(repository).toLowerCase();
+}
+
+/**
  * The records every count reads (B11, ADR 0015). A record that cannot be counted, or that names the
  * same repository as another record (compared without regard to case), is left out, as if its group
  * were unrecorded; the record shape rule warns about each one. Nothing about a record ever fails a
@@ -148,10 +158,10 @@ export function usableRecords(catalog) {
   const readable = (catalog.extractRecords ?? []).filter(isReadableRecord);
   const named = new Map();
   for (const record of readable) {
-    const name = record.data.repository.toLowerCase();
+    const name = sameName(record.data.repository);
     named.set(name, (named.get(name) ?? 0) + 1);
   }
-  return readable.filter((record) => named.get(record.data.repository.toLowerCase()) === 1);
+  return readable.filter((record) => named.get(sameName(record.data.repository)) === 1);
 }
 
 /**
@@ -180,7 +190,7 @@ export function factCitations(entry) {
  *   unrecorded when no record names the citation's repository, or its record does not hold the fact.
  */
 export function citationState(citation, records) {
-  const record = records.find((item) => item.data.repository === citation.repository);
+  const record = records.find((item) => sameName(item.data.repository) === sameName(citation.repository));
   const fact = record === undefined ? undefined : recordFacts(record).find((item) => item.id === citation.fact);
   if (fact === undefined) return { state: "unrecorded" };
   if (fact.superseded === undefined) return { state: "in-force", record };
@@ -195,8 +205,8 @@ export function citationState(citation, records) {
  * @returns {string[]} Fact ids, sorted by number.
  */
 export function awaitingReview(record, entries) {
-  const { repository } = record.data;
-  const cited = new Set(entries.flatMap(factCitations).filter((citation) => citation.repository === repository).map((citation) => String(citation.fact)));
+  const repository = sameName(record.data.repository);
+  const cited = new Set(entries.flatMap(factCitations).filter((citation) => sameName(citation.repository) === repository).map((citation) => String(citation.fact)));
   const reviewed = new Set((Array.isArray(record.data.reviews) ? record.data.reviews : []).map((review) => review?.fact));
   return recordFacts(record)
     .filter((fact) => fact.superseded === undefined && !cited.has(fact.id) && !reviewed.has(fact.id))
@@ -225,7 +235,7 @@ export function oldAge(record, now) {
  *   old: {record: import("./types.mjs").RecordFile, days: number}[],
  *   unrecorded: string[],
  * }} awaiting and old in record path order; superseded in entry path order, each fact of an entry
- *   once; unrecorded is the cited group repositories that have no record, sorted.
+ *   once; unrecorded is the cited group repositories that have no record, in lowercase and sorted.
  */
 export function evidenceSummary(catalog, now) {
   const records = usableRecords(catalog);
@@ -242,7 +252,7 @@ export function evidenceSummary(catalog, now) {
         seen.add(String(citation.fact));
         superseded.push({ entry, fact: String(citation.fact), record: known.record, cause: known.cause, replacedBy: known.replacedBy });
       }
-      if (!records.some((record) => record.data.repository === citation.repository)) unrecorded.add(String(citation.repository));
+      if (!records.some((record) => sameName(record.data.repository) === sameName(citation.repository))) unrecorded.add(sameName(citation.repository));
     }
   }
   return { awaiting, superseded, old, unrecorded: [...unrecorded].sort() };
@@ -250,7 +260,7 @@ export function evidenceSummary(catalog, now) {
 
 /**
  * The cited-by rollup of one entry (B14, B15, B16, ADR 0016): how many distinct SourceRepository
- * values, compared exactly as written, its fact citations name, leaving out every citation of a fact
+ * values, compared without regard to case, its fact citations name, leaving out every citation of a fact
  * that its group's record shows superseded. A citation of a group with no record counts, as it was in
  * force when cited.
  * @param {import("./types.mjs").EntryFile} entry
@@ -261,5 +271,5 @@ export function rollup(entry, records) {
   const citations = factCitations(entry);
   if (citations.length === 0) return null;
   const counted = citations.filter((citation) => citationState(citation, records).state !== "superseded");
-  return new Set(counted.map((citation) => String(citation.sourceRepository))).size;
+  return new Set(counted.map((citation) => sameName(citation.sourceRepository))).size;
 }
