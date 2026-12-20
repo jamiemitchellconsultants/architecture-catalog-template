@@ -49,3 +49,71 @@ export function recordKey(repository) {
 export function factNumber(id) {
   return Number(String(id).slice(1));
 }
+
+/** The comment that opens every record file. */
+export const RECORD_HEADER = "# ExtractRecord (ADR 0015): what this GroupRepository's extract held when it was last fetched. Written by node scripts/catalog.mjs import-record; run it again rather than editing this file.";
+
+/**
+ * Builds a group's record from a fetch of its extract (B1). Reviews of the record it replaces are
+ * kept for facts still in force and dropped for the rest (B8).
+ * @param {object} input
+ * @param {string} input.repository  The GroupRepository as citations name it.
+ * @param {string} input.revision    The full commit fetched.
+ * @param {import("./extract.mjs").Extract} input.extract  The extract read at that revision, with
+ *   no problems.
+ * @param {string} input.exportedOn  YYYY-MM-DD: the date of the last commit at the revision that
+ *   changed the extract.
+ * @param {{repository: string, commit: string}|null} [input.division]  The division the group's own
+ *   configuration names, or null.
+ * @param {Record<string, any>|null} [input.previous]  The record this one replaces, or null.
+ * @returns {Record<string, any>} The record, with facts and reviews sorted by fact number.
+ */
+export function recordFromExtract({ repository, revision, extract, exportedOn, division = null, previous = null }) {
+  const facts = extract.pages
+    .flatMap((page) => page.facts.map((fact) => ({ id: fact.id, topic: page.topic, superseded: fact.superseded })))
+    .sort((a, b) => factNumber(a.id) - factNumber(b.id))
+    .map(({ id, topic, superseded }) => (superseded === null ? { id, topic } : { id, topic, superseded: { cause: superseded.cause, replacedBy: [...superseded.replacements] } }));
+  const inForce = new Set(facts.filter((fact) => fact.superseded === undefined).map((fact) => fact.id));
+  const reviews = (Array.isArray(previous?.reviews) ? previous.reviews : [])
+    .filter((review) => inForce.has(review?.fact))
+    .map(({ fact, reason, reviewer, date }) => ({ fact, reason, reviewer, date }))
+    .sort((a, b) => factNumber(a.fact) - factNumber(b.fact));
+  return {
+    schemaVersion: RECORD_VERSION,
+    repository,
+    revision,
+    source: { repository: extract.source.repository, commit: extract.source.commit },
+    exportedOn,
+    ...(division === null ? {} : { division: { repository: division.repository, commit: division.commit } }),
+    facts,
+    reviews,
+  };
+}
+
+/**
+ * Writes a record as its file's text: fixed field order, one fact or review per line, every string
+ * JSON-quoted, so the same record always gives the same bytes (Q2).
+ * @param {Record<string, any>} record  As recordFromExtract builds it.
+ * @returns {string} The file's text, ending in a newline.
+ */
+export function renderRecord(record) {
+  const q = (value) => JSON.stringify(value);
+  const pinned = (name, value) => [`${name}:`, `  repository: ${q(value.repository)}`, `  commit: ${q(value.commit)}`];
+  const fact = ({ id, topic, superseded }) => {
+    const sup = superseded === undefined ? "" : `, superseded: {cause: ${q(superseded.cause)}, replacedBy: [${superseded.replacedBy.map(q).join(", ")}]}`;
+    return `  - {id: ${q(id)}, topic: ${q(topic)}${sup}}`;
+  };
+  const review = ({ fact: id, reason, reviewer, date }) => `  - {fact: ${q(id)}, reason: ${q(reason)}, reviewer: ${q(reviewer)}, date: ${q(date)}}`;
+  return [
+    RECORD_HEADER,
+    `schemaVersion: ${record.schemaVersion}`,
+    `repository: ${q(record.repository)}`,
+    `revision: ${q(record.revision)}`,
+    ...pinned("source", record.source),
+    `exportedOn: ${q(record.exportedOn)}`,
+    ...(record.division === undefined ? [] : pinned("division", record.division)),
+    ...(record.facts.length === 0 ? ["facts: []"] : ["facts:", ...record.facts.map(fact)]),
+    ...(record.reviews.length === 0 ? ["reviews: []"] : ["reviews:", ...record.reviews.map(review)]),
+    "",
+  ].join("\n");
+}
