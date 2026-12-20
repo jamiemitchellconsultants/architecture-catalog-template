@@ -50,14 +50,18 @@ test("B11: a well-formed record raises nothing, with or without a division", () 
   assert.deepEqual(validateCatalog({ head: catalogFrom({ ...minimalCatalogFiles(), [recordPath(KEY)]: JSON.stringify(GOOD) }) }).errors, []);
 });
 
-test("B11: an unknown field, a missing field or another schema version is refused, naming the field", () => {
+test("B11: an unknown field, a missing field or another schema version is reported, naming the field", () => {
   assert.deepEqual(check(withChanges({ strength: "Preferred" })).map((f) => f.item), ["strength"]);
   assert.deepEqual(check(withChanges({ exportedOn: undefined })).map((f) => f.item), ["exportedOn"]);
-  assert.deepEqual(check(withChanges({ schemaVersion: 2 })), [{ item: "schemaVersion", message: "this toolkit reads ExtractRecord version 1; found 2" }]);
+  assert.deepEqual(check(withChanges({ schemaVersion: 2 })), [
+    { item: "schemaVersion", message: "this toolkit reads ExtractRecord version 1; found 2, so the record is left out of every count, as if its group were unrecorded" },
+  ]);
 });
 
-test("B11: the file name must be the repository's key", () => {
-  assert.deepEqual(check(GOOD, "fare-engine"), [{ item: "repository", message: `the record of example-org/fare-engine-knowledge must be named ${KEY}.yml` }]);
+test("B11: a file name that is not the repository's key is reported, and the record is used as it is", () => {
+  assert.deepEqual(check(GOOD, "fare-engine"), [
+    { item: "repository", message: `the record of example-org/fare-engine-knowledge would be found more easily as ${KEY}.yml; it is used as it is` },
+  ]);
 });
 
 test("B11: commits must be full, and dates real", () => {
@@ -68,7 +72,7 @@ test("B11: commits must be full, and dates real", () => {
   assert.equal(isRealDate("2026-13-01"), false);
 });
 
-test("B11: a fact id that is not F and a number, a repeated id, an unknown topic or cause is refused", () => {
+test("B11: a fact id that is not F and a number, a repeated id, an unknown topic or cause is reported", () => {
   const facts = [
     { id: "12", topic: "storage" },
     { id: "F3", topic: "storage" },
@@ -78,11 +82,13 @@ test("B11: a fact id that is not F and a number, a repeated id, an unknown topic
   assert.deepEqual(check(withChanges({ facts, reviews: [] })).map((f) => f.item), ["facts[0].id", "facts[2].id", "facts[2].topic", "facts[3].superseded.cause"]);
 });
 
-test("B11: a FactReview needs a reason, a reviewer, a real date and a fact the record holds in force", () => {
+test("B11: a FactReview names a fact the record holds; a reason and reviewer are optional, but must be text when given", () => {
   const reviews = [
     { fact: "F1", reason: " ", reviewer: "a-maintainer", date: "2026-12-20" },
     { fact: "F2", reason: "Superseded already.", reviewer: "a-maintainer", date: "2026-12-20" },
-    { fact: "F3", reason: "Not relevant.", reviewer: "", date: "20 Dec" },
+    { fact: "F3", reviewer: "", date: "20 Dec" },
+    { fact: "F9", date: "2026-12-20" },
+    { fact: "F3", date: "2026-12-20" },
   ];
-  assert.deepEqual(check(withChanges({ reviews })).map((f) => f.item), ["reviews[0].reason", "reviews[1].fact", "reviews[2].reviewer", "reviews[2].date"]);
+  assert.deepEqual(check(withChanges({ reviews })).map((f) => f.item), ["reviews[0].reason", "reviews[2].reviewer", "reviews[2].date", "reviews[3].fact"]);
 });

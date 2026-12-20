@@ -53,7 +53,9 @@
  * @property {string} path  Repository-relative path, catalog/evidence/<key>.yml.
  * @property {string} key   The file name without .yml.
  * @property {Record<string, any>|null} data  The parsed mapping, or null when it is not valid YAML
- *   or not a mapping (the problem is in Catalog.problems).
+ *   or not a mapping.
+ * @property {string} [problem]  Why data is null; the record shape rule reports it as a warning
+ *   (B11), never as a file error.
  */
 
 /**

@@ -53,7 +53,7 @@ export function factNumber(id) {
 }
 
 /** The comment that opens every record file. */
-export const RECORD_HEADER = "# ExtractRecord (ADR 0015): what this GroupRepository's extract held when it was last fetched. Written by node scripts/catalog.mjs import-record; run it again rather than editing this file.";
+export const RECORD_HEADER = "# ExtractRecord (ADR 0015): what this GroupRepository's extract held when it was last fetched. Written by node scripts/catalog.mjs import-record, which keeps every review on a refresh; it may also be edited by hand.";
 
 /**
  * Builds a group's record from a fetch of its extract (B1). Reviews of the record it replaces are
@@ -127,21 +127,40 @@ export const OLD_AFTER_DAYS = 90;
 export const AWAITING_LISTED = 10;
 
 /**
- * @param {import("./types.mjs").Catalog} catalog
- * @returns {import("./types.mjs").RecordFile[]} The records whose content parsed and names a
- *   repository, in path order; the shape rule reports the rest.
+ * @param {import("./types.mjs").RecordFile} record
+ * @returns {boolean} Whether the record can be counted at all: it parsed as a mapping, has this
+ *   toolkit's schemaVersion and names a repository.
  */
-export function readableRecords(catalog) {
-  return (catalog.extractRecords ?? []).filter((record) => record.data !== null && typeof record.data.repository === "string");
+export function isReadableRecord(record) {
+  const data = record.data;
+  return data !== null && data.schemaVersion === RECORD_VERSION && typeof data.repository === "string" && data.repository.trim() !== "";
+}
+
+/**
+ * The records every count reads (B11, ADR 0015). A record that cannot be counted, or that names the
+ * same repository as another record (compared without regard to case), is left out, as if its group
+ * were unrecorded; the record shape rule warns about each one. Nothing about a record ever fails a
+ * check.
+ * @param {import("./types.mjs").Catalog} catalog
+ * @returns {import("./types.mjs").RecordFile[]} The usable records, in path order.
+ */
+export function usableRecords(catalog) {
+  const readable = (catalog.extractRecords ?? []).filter(isReadableRecord);
+  const named = new Map();
+  for (const record of readable) {
+    const name = record.data.repository.toLowerCase();
+    named.set(name, (named.get(name) ?? 0) + 1);
+  }
+  return readable.filter((record) => named.get(record.data.repository.toLowerCase()) === 1);
 }
 
 /**
  * @param {import("./types.mjs").RecordFile} record
  * @returns {{id: string, topic?: string, superseded?: {cause?: string, replacedBy?: string[]}}[]}
- *   Its facts that have a string id, in file order.
+ *   Its facts whose id is F and a number, in file order; any other fact is skipped (B11).
  */
 function recordFacts(record) {
-  return (Array.isArray(record.data.facts) ? record.data.facts : []).filter((fact) => fact !== null && typeof fact === "object" && typeof fact.id === "string");
+  return (Array.isArray(record.data.facts) ? record.data.facts : []).filter((fact) => fact !== null && typeof fact === "object" && typeof fact.id === "string" && FACT_ID.test(fact.id));
 }
 
 /**
@@ -156,7 +175,7 @@ export function factCitations(entry) {
 /**
  * Says what the catalog's records know of one fact citation.
  * @param {object} citation  A citation that names a fact.
- * @param {import("./types.mjs").RecordFile[]} records  From readableRecords.
+ * @param {import("./types.mjs").RecordFile[]} records  From usableRecords.
  * @returns {{state: "in-force"|"superseded"|"unrecorded", record?: import("./types.mjs").RecordFile, cause?: string, replacedBy?: string[]}}
  *   unrecorded when no record names the citation's repository, or its record does not hold the fact.
  */
@@ -209,7 +228,7 @@ export function oldAge(record, now) {
  *   once; unrecorded is the cited group repositories that have no record, sorted.
  */
 export function evidenceSummary(catalog, now) {
-  const records = readableRecords(catalog);
+  const records = usableRecords(catalog);
   const entries = catalog.entries ?? [];
   const awaiting = records.map((record) => ({ record, facts: awaitingReview(record, entries) })).filter((item) => item.facts.length > 0);
   const old = records.map((record) => ({ record, days: oldAge(record, now) })).filter((item) => item.days !== null);
@@ -235,7 +254,7 @@ export function evidenceSummary(catalog, now) {
  * that its group's record shows superseded. A citation of a group with no record counts, as it was in
  * force when cited.
  * @param {import("./types.mjs").EntryFile} entry
- * @param {import("./types.mjs").RecordFile[]} records  From readableRecords.
+ * @param {import("./types.mjs").RecordFile[]} records  From usableRecords.
  * @returns {number|null} The count, which may be 0; null when the entry cites no fact.
  */
 export function rollup(entry, records) {

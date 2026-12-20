@@ -1,15 +1,19 @@
-// The shape of an ExtractRecord (B11, ADR 0015). A record is catalog content written by
-// import-record, so a broken hand edit fails validation like any other broken catalog file. These
-// are the only errors a record can raise: what the evidence it records means is reported by the
-// evidence-review rule, as warnings only.
+// The shape of an ExtractRecord (B11, B23, ADR 0015). import-record writes records and a maintainer
+// may write or correct one by hand, so every problem is a warning, never an error: the item at
+// fault is skipped, and a record that cannot be counted at all is left out of every count, as if its
+// group were unrecorded. What the evidence a record holds means is reported by the evidence-review
+// rule, also as warnings.
 
 import { finding, describeValue } from "../findings.mjs";
 import { SUPERSEDING_CAUSES, TOPICS } from "../extract.mjs";
-import { FACT_ID, FULL_COMMIT, PINNED_FIELDS, RECORD_FACT_FIELDS, RECORD_FIELDS, RECORD_VERSION, recordKey, REVIEW_FIELDS, SUPERSEDED_FIELDS } from "../evidence.mjs";
+import { FACT_ID, FULL_COMMIT, isReadableRecord, PINNED_FIELDS, RECORD_FACT_FIELDS, RECORD_FIELDS, RECORD_VERSION, recordKey, REVIEW_FIELDS, SUPERSEDED_FIELDS } from "../evidence.mjs";
 
 const RULE = "extract-records";
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TOPIC_IDS = TOPICS.map((topic) => topic.id);
+
+/** Ends the message of a problem that leaves a whole record out of every count. */
+const LEFT_OUT = "so the record is left out of every count, as if its group were unrecorded";
 
 /**
  * @param {unknown} value
@@ -40,25 +44,23 @@ function isText(value) {
 /**
  * Checks one record's shape.
  * @param {import("../types.mjs").RecordFile} record  A record whose data parsed as a mapping.
- * @returns {import("../types.mjs").Finding[]} Errors, each naming the field.
+ * @returns {import("../types.mjs").Finding[]} Warnings, each naming the field.
  */
 function checkRecord(record) {
   const { path, data } = record;
   const out = [];
-  const fail = (item, message) => out.push(finding(RULE, path, item, message));
+  const fail = (item, message) => out.push(finding(RULE, path, item, message, "warning"));
   for (const field of Object.keys(data)) {
-    if (!RECORD_FIELDS.includes(field)) fail(field, `an ExtractRecord has no field "${field}"; it holds only ${RECORD_FIELDS.join(", ")}`);
+    if (!RECORD_FIELDS.includes(field)) fail(field, `an ExtractRecord has no field "${field}", so the toolkit ignores it; it reads ${RECORD_FIELDS.join(", ")}`);
   }
-  for (const field of RECORD_FIELDS.filter((name) => name !== "division")) {
-    if (!Object.hasOwn(data, field)) fail(field, "required, and missing");
+  for (const field of RECORD_FIELDS.filter((name) => !["division", "schemaVersion", "repository"].includes(name))) {
+    if (!Object.hasOwn(data, field)) fail(field, "missing");
   }
-  if (Object.hasOwn(data, "schemaVersion") && data.schemaVersion !== RECORD_VERSION) {
-    fail("schemaVersion", `this toolkit reads ExtractRecord version ${RECORD_VERSION}; found ${describeValue(data.schemaVersion)}`);
+  if (data.schemaVersion !== RECORD_VERSION) {
+    fail("schemaVersion", `this toolkit reads ExtractRecord version ${RECORD_VERSION}; found ${describeValue(data.schemaVersion)}, ${LEFT_OUT}`);
   }
-  if (Object.hasOwn(data, "repository")) {
-    if (!isText(data.repository)) fail("repository", `expected the GroupRepository as citations name it; found ${describeValue(data.repository)}`);
-    else if (record.key !== recordKey(data.repository)) fail("repository", `the record of ${data.repository} must be named ${recordKey(data.repository)}.yml`);
-  }
+  if (!isText(data.repository)) fail("repository", `expected the GroupRepository as citations name it; found ${describeValue(data.repository)}, ${LEFT_OUT}`);
+  else if (record.key !== recordKey(data.repository)) fail("repository", `the record of ${data.repository} would be found more easily as ${recordKey(data.repository)}.yml; it is used as it is`);
   if (Object.hasOwn(data, "revision") && !(typeof data.revision === "string" && FULL_COMMIT.test(data.revision))) {
     fail("revision", `expected a full commit of 40 or 64 lowercase hexadecimal characters; found ${describeValue(data.revision)}`);
   }
@@ -76,7 +78,7 @@ function checkRecord(record) {
   if (Object.hasOwn(data, "exportedOn") && !isRealDate(data.exportedOn)) {
     fail("exportedOn", `expected a real date as YYYY-MM-DD; found ${describeValue(data.exportedOn)}`);
   }
-  const inForce = new Set();
+  const held = new Set();
   const seen = new Set();
   if (Object.hasOwn(data, "facts")) {
     if (!Array.isArray(data.facts)) fail("facts", `expected a list; found ${describeValue(data.facts)}`);
@@ -84,14 +86,12 @@ function checkRecord(record) {
       const item = `facts[${i}]`;
       if (!isMapping(fact)) return fail(item, `expected id and topic; found ${describeValue(fact)}`);
       for (const key of Object.keys(fact)) if (!RECORD_FACT_FIELDS.includes(key)) fail(`${item}.${key}`, `a fact holds only ${RECORD_FACT_FIELDS.join(", ")}`);
-      if (!(typeof fact.id === "string" && FACT_ID.test(fact.id))) fail(`${item}.id`, `expected a fact id such as F12; found ${describeValue(fact.id)}`);
+      if (!(typeof fact.id === "string" && FACT_ID.test(fact.id))) fail(`${item}.id`, `expected a fact id such as F12; found ${describeValue(fact.id)}, so this fact is skipped`);
       else if (seen.has(fact.id)) fail(`${item}.id`, `${fact.id} is listed more than once`);
       else seen.add(fact.id);
+      if (typeof fact.id === "string") held.add(fact.id);
       if (!TOPIC_IDS.includes(fact.topic)) fail(`${item}.topic`, `expected one of ${TOPIC_IDS.join(", ")}; found ${describeValue(fact.topic)}`);
-      if (!Object.hasOwn(fact, "superseded")) {
-        if (typeof fact.id === "string") inForce.add(fact.id);
-        return;
-      }
+      if (!Object.hasOwn(fact, "superseded")) return;
       const sup = fact.superseded;
       if (!isMapping(sup)) return fail(`${item}.superseded`, `expected cause and replacedBy; found ${describeValue(sup)}`);
       for (const key of Object.keys(sup)) if (!SUPERSEDED_FIELDS.includes(key)) fail(`${item}.superseded.${key}`, "superseded holds only cause and replacedBy");
@@ -104,32 +104,46 @@ function checkRecord(record) {
   if (Object.hasOwn(data, "reviews")) {
     if (!Array.isArray(data.reviews)) fail("reviews", `expected a list; found ${describeValue(data.reviews)}`);
     else {
-      const reviewed = new Set();
       data.reviews.forEach((review, i) => {
         const item = `reviews[${i}]`;
-        if (!isMapping(review)) return fail(item, `expected fact, reason, reviewer and date; found ${describeValue(review)}`);
-        for (const key of Object.keys(review)) if (!REVIEW_FIELDS.includes(key)) fail(`${item}.${key}`, `a FactReview holds only ${REVIEW_FIELDS.join(", ")}`);
-        if (!(typeof review.fact === "string" && inForce.has(review.fact))) fail(`${item}.fact`, `a FactReview names a fact the record holds in force; found ${describeValue(review.fact)}`);
-        else if (reviewed.has(review.fact)) fail(`${item}.fact`, `${review.fact} is reviewed more than once`);
-        else reviewed.add(review.fact);
-        if (!isText(review.reason)) fail(`${item}.reason`, "a FactReview needs the maintainer's reason");
-        if (!isText(review.reviewer)) fail(`${item}.reviewer`, "a FactReview needs who reviewed it");
-        if (!isRealDate(review.date)) fail(`${item}.date`, `expected a real date as YYYY-MM-DD; found ${describeValue(review.date)}`);
+        if (!isMapping(review)) return fail(item, `expected fact, reviewer, date and an optional reason; found ${describeValue(review)}, so this review is skipped`);
+        for (const key of Object.keys(review)) if (!REVIEW_FIELDS.includes(key)) fail(`${item}.${key}`, `a FactReview has no field "${key}", so the toolkit ignores it; it reads ${REVIEW_FIELDS.join(", ")}`);
+        if (!(typeof review.fact === "string" && held.has(review.fact))) fail(`${item}.fact`, `a FactReview names a fact the record holds; found ${describeValue(review.fact)}, so this review is skipped`);
+        if (Object.hasOwn(review, "reason") && !isText(review.reason)) fail(`${item}.reason`, `expected text, or no reason at all; found ${describeValue(review.reason)}`);
+        if (Object.hasOwn(review, "reviewer") && !isText(review.reviewer)) fail(`${item}.reviewer`, `expected who reviewed it, or no reviewer at all; found ${describeValue(review.reviewer)}`);
+        if (Object.hasOwn(review, "date") && !isRealDate(review.date)) fail(`${item}.date`, `expected a real date as YYYY-MM-DD; found ${describeValue(review.date)}`);
       });
     }
   }
   return out;
 }
 
-/** B11: an ExtractRecord has the closed shape of ADR 0015. */
+/**
+ * @param {import("../types.mjs").RecordFile[]} records  Every record of the catalog.
+ * @returns {import("../types.mjs").Finding[]} A warning on each readable record that names the
+ *   same repository as another, compared without regard to case.
+ */
+function sharedRepositories(records) {
+  const readable = records.filter(isReadableRecord);
+  return readable.flatMap((record) => {
+    const others = readable.filter((other) => other !== record && other.data.repository.toLowerCase() === record.data.repository.toLowerCase());
+    if (others.length === 0) return [];
+    return [finding(RULE, record.path, "repository", `${others.map((other) => other.path).join(", ")} also records ${record.data.repository}, ${LEFT_OUT}; keep one record per group repository`, "warning")];
+  });
+}
+
+/** B11, B23: an ExtractRecord has the shape of ADR 0015, and every problem is a warning. */
 export const extractRecordsRule = {
   id: RULE,
   /**
    * @param {import("../types.mjs").RuleContext} context
-   * @returns {import("../types.mjs").Finding[]} Errors only; a record that did not parse is
-   *   already reported by the catalog loader.
+   * @returns {import("../types.mjs").Finding[]} Warnings only, never an error.
    */
   check({ head }) {
-    return (head.extractRecords ?? []).filter((record) => record.data !== null).flatMap(checkRecord);
+    const records = head.extractRecords ?? [];
+    const unreadable = records
+      .filter((record) => record.data === null)
+      .map((record) => finding(RULE, record.path, "file", `${record.problem ?? "not readable"}, ${LEFT_OUT}`, "warning"));
+    return [...unreadable, ...records.filter((record) => record.data !== null).flatMap(checkRecord), ...sharedRepositories(records)];
   },
 };

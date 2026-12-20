@@ -36,11 +36,13 @@ test("B1: the catalog loads each ExtractRecord, and a catalog with none loads as
   assert.deepEqual(catalogFrom(minimalCatalogFiles()).extractRecords, []);
 });
 
-test("B11: a record that is not valid YAML, or not a mapping, is reported and not used", () => {
+test("B11: a record that is not valid YAML, or not a mapping, is reported as a warning and not used", () => {
   const broken = catalogFrom({ ...minimalCatalogFiles(), [recordPath("a")]: "facts: [\n", [recordPath("b")]: "- just a list\n" });
   assert.deepEqual(broken.extractRecords.map((record) => record.data), [null, null]);
-  const { errors } = validateCatalog({ head: broken });
-  assert.deepEqual(errors.map((e) => [e.rule, e.file]), [["catalog-files", recordPath("a")], ["catalog-files", recordPath("b")]]);
+  assert.deepEqual(broken.problems, []);
+  const { errors, warnings } = validateCatalog({ head: broken });
+  assert.deepEqual(errors, []);
+  assert.deepEqual(warnings.map((w) => [w.rule, w.file]), [["extract-records", recordPath("a")], ["extract-records", recordPath("b")]]);
 });
 
 test("B11: a file elsewhere in catalog/evidence/ is still out of place", () => {
