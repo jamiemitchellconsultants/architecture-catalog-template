@@ -44,6 +44,7 @@ This document records what was asked, what was decided, why, and what followed.
 | [34](#entry-ci-retire-ai-fingerprint-and-ontology-lint-workflows) | 2026-12-19 | ci: retire ai-fingerprint and ontology-lint workflows | product | Retire both standalone workflows and rely on `feature-gate`. On `main`, remove only `ai-fingerprint` from the required checks, instead of re-running the kit's `pencils-down-github-settings`. |
 | [35](#entry-design-division-evidence-review-and-rollup-60) | 2026-12-20 | Design: division evidence review and rollup (#60) | product | Build the nudge and the rollup as one lite feature on one counting logic. |
 | [36](#entry-plan-division-evidence-review-and-rollup-60) | 2026-12-20 | Plan: division evidence review and rollup (#60) | product | Build in five increments: a walking skeleton that carries a record from fetch to pull request, then the nudge, the rollup, the skill and the sample, and last the division, so the build never waits on #112 and stops for an amendment if… |
+| [37](#entry-build-division-evidence-review-and-rollup-60) | 2026-12-20 | Build: division evidence review and rollup (#60) | product | Ship the `ExtractRecord` files written by import-record and refreshed by propose, the `extract-records` and `evidence-review` rules, the reviewer notice's evidence line, `citedBySourceRepositories` in the index at format 1.3.0 with the… |
 
 ---
 
@@ -1111,3 +1112,23 @@ Build in five increments: a walking skeleton that carries a record from fetch to
 ## Consequences
 
 The build is five sessions, each leaving the catalog buildable, tested and publishable, and existing catalogs with no record behave as before apart from the index format version. A second reader of the record format now exists and must agree with the writer; a test compares the two over every layout import-record writes. The division increment may need amending once #112's architecture merges. Every step of the detailed plan reproduces a proven build, so a build that diverges from it is a reason to stop and raise it.
+
+---
+
+<a id="entry-build-division-evidence-review-and-rollup-60"></a>
+
+## Entry 37 — 2026-12-20 — Build: division evidence review and rollup (#60)
+
+*Kind: product. Status: accepted.*
+
+## Context
+
+Feature #60 gives the catalog a nudge, never a block, so maintainers review the evidence of practice that division exports bring in, and a count of source repositories behind each entry. The design (#62) and plan (#64) are merged. This pull request is the code that carries them out.
+
+## Decision
+
+Ship the `ExtractRecord` files written by import-record and refreshed by propose, the `extract-records` and `evidence-review` rules, the reviewer notice's evidence line, `citedBySourceRepositories` in the index at format 1.3.0 with the matching line in the evidence block, the catalog-import skill's record and review steps, the sample's record, and the division a record names, exactly as ADRs 0015 and 0016 and the plan set out. No count or nudge sets, suggests or orders an entry's strength.
+
+## Consequences
+
+Catalogs synced from this template can see which recorded evidence awaits review, which citations have been superseded and which extracts have grown old, on every pull request and without any access to group repositories. The index format moves to 1.3.0, an additive change, and the snapshot is unchanged. Records are reviewed catalog content, refreshed only when a maintainer fetches a group.
