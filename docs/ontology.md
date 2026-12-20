@@ -53,7 +53,7 @@ error.
 | --- | --- | --- |
 | `CatalogRevision` | `commit` | The default-branch commit that identifies a state of the catalog. |
 | `SourceCitation` | `title`, `url`, `repository`, `path`, `revision`, `confluencePageId`, `confluenceVersion`, `fact`, `sourceRepository`, `sourceCommit`, `sourceLocations` | A reference to the material an entry drew on: a path in a GroupRepository at a revision, with the original Confluence page id and version where the repository records them, or an external reference with its title and URL. A citation of an ExtractPage also names the ExtractedFact, its SourceRepository, the full commit, and each path and line range the fact rests on; it is evidence of practice and never sets or suggests a GuidanceStrength. |
-| `FactReview` | `fact`, `reason`, `reviewer`, `date` | A maintainer's record, kept in an ExtractRecord, that they reviewed an ExtractedFact and decided it supports no CatalogEntry, with their reason. It stops the fact being reported as awaiting review. |
+| `FactReview` | `fact`, `reason`, `reviewer`, `date` | A maintainer's record, kept in an ExtractRecord, that they reviewed an ExtractedFact and decided it supports no CatalogEntry, optionally with their reason. It stops the fact being reported as awaiting review, and a refresh of the record keeps it. |
 | `ApplicabilityTag` | `dimension`, `value` | A dimension and value pair, drawn from the ApplicabilityVocabulary, stating where an entry's guidance applies. |
 | `SearchResult` | `id`, `title`, `kind`, `strength`, `summary`, `link`, `authority` | One CatalogEntry or GuidanceDomain returned by a search of a SemanticIndex, with enough to judge it without opening it, the authority to ask about it, and a link to its file at the index's CatalogRevision. |
 
@@ -114,7 +114,7 @@ error.
 - **`SemanticIndex`** — is regenerated after merges from approved catalog entries and identifies the source catalog revision.
 - **`SemanticIndex`** — contains every CatalogEntry and GuidanceDomain at its CatalogRevision and nothing else; a failed regeneration never replaces the last published one.
 - **`SemanticIndex`** — is published only together with a CatalogSnapshot at the same CatalogRevision.
-- **`SemanticIndex`** — carries, from format 1.3.0, for each CatalogEntry that cites an ExtractedFact, the number of distinct SourceRepository values among its fact citations that no ExtractRecord shows superseded; the count is labelled source repositories, never systems, and the CatalogSnapshot never carries it.
+- **`SemanticIndex`** — carries, from format 1.3.0, for each CatalogEntry that cites an ExtractedFact, the number of distinct SourceRepository values, compared without regard to case, among its fact citations that no ExtractRecord shows superseded; the count is labelled source repositories, never systems, and the CatalogSnapshot never carries it.
 - **`CatalogSnapshot`** — contains every CatalogEntry at its CatalogRevision exactly once and nothing else.
 - **`CatalogSnapshot`** — is published only when it passes the contract check of the CatalogContract version it names; when it fails, neither it nor its SemanticIndex is published, and the last published release stays the latest.
 - **`SampleCatalog`** — names no real organisation and states that it is invented.

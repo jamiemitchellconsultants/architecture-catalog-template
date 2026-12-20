@@ -14,7 +14,7 @@ Readers want to see how widely an entry's practice spreads (outcome 3). Issue #3
 
 ## Decision
 
-Each entry record of the index carries the optional integer `citedBySourceRepositories`: the number of distinct `sourceRepository` values, compared exactly, among the entry's fact citations that no `ExtractRecord` shows superseded. It is absent for an entry with no fact citations and can be 0. The index format moves from 1.2.0 to 1.3.0, a minor and additive change. The entry's generated "Evidence of practice" block opens with the same number from the same function. The snapshot transform maps entry fields one by one and does not map this one, and search does not read it.
+Each entry record of the index carries the optional integer `citedBySourceRepositories`: the number of distinct `sourceRepository` values, compared without regard to case (amended 20 Dec 2026, as GitHub compares repository names), among the entry's fact citations that no `ExtractRecord` shows superseded. It is absent for an entry with no fact citations and can be 0. The index format moves from 1.2.0 to 1.3.0, a minor and additive change. The entry's generated "Evidence of practice" block opens with the same number from the same function. The snapshot transform maps entry fields one by one and does not map this one, and search does not read it.
 
 ## Consequences
 
