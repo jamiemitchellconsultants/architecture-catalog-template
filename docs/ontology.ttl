@@ -101,6 +101,21 @@
     rdfs:comment "One statement on an ExtractPage about what a SourceRepository contained or declared, with an id such as F12 that is never reused, and the paths, commit and lines it rests on. A superseded fact keeps its block and names any replacement." ;
     kit:invariant "is in force unless it is superseded; a DraftEntry draws only on facts in force." .
 
+:ExtractRecord a owl:Class ;
+    rdfs:subClassOf kit:Entity ;
+    rdfs:label "ExtractRecord" ;
+    kit:hasProperty "repository" ;
+    kit:hasProperty "revision" ;
+    kit:hasProperty "sourceRepository" ;
+    kit:hasProperty "sourceCommit" ;
+    kit:hasProperty "exportedOn" ;
+    kit:hasProperty "division" ;
+    kit:hasProperty "facts" ;
+    kit:hasProperty "reviews" ;
+    rdfs:comment "The catalog's own record of one GroupRepository's extract as a maintainer last fetched it: the revision read, the SourceRepository and commit the extract names, the date the extract last changed, the division it came through when the group records one, the id and topic of every ExtractedFact with whether it is in force or superseded, and the FactReview items maintainers have recorded. It lets the catalog's own checks nudge maintainers about evidence awaiting review without any access to the GroupRepository. It holds no statements and no strength." ;
+    kit:invariant "is written by the toolkit from a fetch of its GroupRepository and changes only through a reviewed pull request; there is at most one for each GroupRepository." ;
+    kit:invariant "is evidence of what an extract held when it was fetched, never a recommendation; nothing derived from it sets, suggests or orders a GuidanceStrength, and no finding about the evidence it records ever fails a check." .
+
 :ApplicabilityVocabulary a owl:Class ;
     rdfs:subClassOf kit:Entity ;
     rdfs:label "ApplicabilityVocabulary" ;
@@ -112,7 +127,8 @@
     rdfs:comment "A static, documented, versioned publication of every approved CatalogEntry and every GuidanceDomain at one CatalogRevision, which supports searching the catalog by meaning without depending on any consumer." ;
     kit:invariant "is regenerated after merges from approved catalog entries and identifies the source catalog revision." ;
     kit:invariant "contains every CatalogEntry and GuidanceDomain at its CatalogRevision and nothing else; a failed regeneration never replaces the last published one." ;
-    kit:invariant "is published only together with a CatalogSnapshot at the same CatalogRevision." .
+    kit:invariant "is published only together with a CatalogSnapshot at the same CatalogRevision." ;
+    kit:invariant "carries, from format 1.3.0, for each CatalogEntry that cites an ExtractedFact, the number of distinct SourceRepository values among its fact citations that no ExtractRecord shows superseded; the count is labelled source repositories, never systems, and the CatalogSnapshot never carries it." .
 
 :CatalogSnapshot a owl:Class ;
     rdfs:subClassOf kit:Entity ;
@@ -150,6 +166,16 @@
     kit:hasProperty "sourceLocations" ;
     rdfs:comment "A reference to the material an entry drew on: a path in a GroupRepository at a revision, with the original Confluence page id and version where the repository records them, or an external reference with its title and URL. A citation of an ExtractPage also names the ExtractedFact, its SourceRepository, the full commit, and each path and line range the fact rests on; it is evidence of practice and never sets or suggests a GuidanceStrength." ;
     kit:invariant "cites an ExtractPage exactly when it names a fact, and then names the fact's SourceRepository, commit and every path and line range it rests on." .
+
+:FactReview a owl:Class ;
+    rdfs:subClassOf kit:ValueObject ;
+    rdfs:label "FactReview" ;
+    kit:hasProperty "fact" ;
+    kit:hasProperty "reason" ;
+    kit:hasProperty "reviewer" ;
+    kit:hasProperty "date" ;
+    rdfs:comment "A maintainer's record, kept in an ExtractRecord, that they reviewed an ExtractedFact and decided it supports no CatalogEntry, with their reason. It stops the fact being reported as awaiting review." ;
+    kit:invariant "counts only while its fact is in force; a superseded fact's review lapses, and its replacement, having a new id, awaits review again." .
 
 :ApplicabilityTag a owl:Class ;
     rdfs:subClassOf kit:ValueObject ;
@@ -310,6 +336,18 @@
     rdfs:range :ExtractedFact ;
     rdfs:label "citesFact" ;
     kit:cardinality "0..many → 0..1" .
+
+:holdsReview a owl:ObjectProperty ;
+    rdfs:domain :ExtractRecord ;
+    rdfs:range :FactReview ;
+    rdfs:label "holdsReview" ;
+    kit:cardinality "1 → 0..many" .
+
+:reviewsFact a owl:ObjectProperty ;
+    rdfs:domain :FactReview ;
+    rdfs:range :ExtractedFact ;
+    rdfs:label "reviewsFact" ;
+    kit:cardinality "0..many → 1" .
 
 :definesTag a owl:ObjectProperty ;
     rdfs:domain :ApplicabilityVocabulary ;
