@@ -46,6 +46,7 @@ This document records what was asked, what was decided, why, and what followed.
 | [36](#entry-plan-division-evidence-review-and-rollup-60) | 2026-12-20 | Plan: division evidence review and rollup (#60) | product | Build in five increments: a walking skeleton that carries a record from fetch to pull request, then the nudge, the rollup, the skill and the sample, and last the division, so the build never waits on #112 and stops for an amendment if… |
 | [37](#entry-build-division-evidence-review-and-rollup-60) | 2026-12-20 | Build: division evidence review and rollup (#60) | product | Ship the `ExtractRecord` files written by import-record and refreshed by propose, the `extract-records` and `evidence-review` rules, the reviewer notice's evidence line, `citedBySourceRepositories` in the index at format 1.3.0 with the… |
 | [38](#entry-build-division-evidence-review-increment-02-review-nudge-60) | 2026-12-20 | Build: division evidence review, increment 02 review nudge (#60) | product | Report evidence awaiting review as warnings only, through a new `evidence-review` rule and one line in the reviewer notice, from the counting logic in `scripts/catalog/evidence.mjs`, as ADR 0015 and plan #64 set out. |
+| [39](#entry-build-division-evidence-review-increment-03-source-repository-rollup-60) | 2026-12-20 | Build: division evidence review, increment 03 source repository rollup (#60) | product | Carry the count as the optional integer `citedBySourceRepositories` on each entry record with fact citations, at index format 1.3.0, and open the evidence block with the same count, both from one `rollup` function, as ADR 0016 and plan… |
 
 ---
 
@@ -1153,3 +1154,23 @@ Report evidence awaiting review as warnings only, through a new `evidence-review
 ## Consequences
 
 Every catalog pull request now shows which recorded evidence awaits review, which citations are superseded and which extracts are old, and none of it can fail a check. A second reader of the record format exists beside the writer; a test compares it with the YAML parser over every layout import-record writes. The nudge knows only about recorded groups, and the notice's count of unrecorded groups nudges maintainers to record them.
+
+---
+
+<a id="entry-build-division-evidence-review-increment-03-source-repository-rollup-60"></a>
+
+## Entry 39 — 2026-12-20 — Build: division evidence review, increment 03 source repository rollup (#60)
+
+*Kind: product. Status: accepted.*
+
+## Context
+
+Issue #39's decision 10 asked for a "cited by N source repositories" rollup in the index and on the entry page, labelled "source repositories", with the snapshot untouched so Pencils Down needs no change. Increments 01 and 02 gave the catalog committed `ExtractRecord` files and the counting logic that knows which fact citations are superseded.
+
+## Decision
+
+Carry the count as the optional integer `citedBySourceRepositories` on each entry record with fact citations, at index format 1.3.0, and open the evidence block with the same count, both from one `rollup` function, as ADR 0016 and plan #64 set out. Leave it out of the `CatalogSnapshot`. Let the evidence block's text change, and with it #44's test of that text, rather than hide the count behind a default.
+
+## Consequences
+
+Readers of the index and of entry pages see how widely an entry's evidence spreads, and search, strengths and the snapshot are untouched. Index readers get the field additively at 1.3.0. Refreshing a record can now change the generated text of the entries citing it; build brings it into step and the generated-text check catches a record committed without it. A later need for the count in the snapshot would be a contract change.
