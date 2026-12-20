@@ -11,6 +11,7 @@ export const SUBCOMMANDS = {
   "import-cite": () => import("./import-cite.mjs"),
   "import-compare": () => import("./import-compare.mjs"),
   "import-fetch": () => import("./import-fetch.mjs"),
+  "import-record": () => import("./import-record.mjs"),
   index: () => import("./index.mjs"),
   "model-fetch": () => import("./model-fetch.mjs"),
   new: () => import("./new.mjs"),

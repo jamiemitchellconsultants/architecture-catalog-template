@@ -12,6 +12,9 @@ export const KIND_FOLDERS = Object.freeze({
 /** An id: lowercase letters, digits and hyphens, starting with a letter. */
 export const ID_PATTERN = /^[a-z][a-z0-9-]*$/;
 
+/** The folder of the catalog that holds one ExtractRecord per recorded GroupRepository (ADR 0015). */
+export const EVIDENCE_FOLDER = "evidence";
+
 /** The catalog's fixed files. */
 export const FILES = Object.freeze({
   settings: "catalog/catalog.yml",
@@ -24,14 +27,16 @@ export const FILES = Object.freeze({
 /**
  * Says what a path under catalog/ is.
  * @param {string} path  Repository-relative path with forward slashes.
- * @returns {{type: "entry", kind: string, id: string}|{type: "domain", id: string}|{type: "known"}|{type: "template"}|{type: "unknown"}}
- *   "known" is a fixed file or catalog/README.md; "unknown" is anything the catalog does not read.
+ * @returns {{type: "entry", kind: string, id: string}|{type: "domain", id: string}|{type: "record", key: string}|{type: "known"}|{type: "template"}|{type: "unknown"}}
+ *   "known" is a fixed file or catalog/README.md; "record" is an ExtractRecord,
+ *   catalog/evidence/<key>.yml; "unknown" is anything the catalog does not read.
  */
 export function classifyPath(path) {
   if (Object.values(FILES).includes(path) || path === `${CATALOG_DIR}/README.md`) return { type: "known" };
   const parts = path.split("/");
   if (parts[0] !== CATALOG_DIR || parts.length !== 3) return { type: "unknown" };
   if (parts[1] === "templates") return { type: "template" };
+  if (parts[1] === EVIDENCE_FOLDER) return parts[2].endsWith(".yml") ? { type: "record", key: parts[2].slice(0, -".yml".length) } : { type: "unknown" };
   if (!parts[2].endsWith(".md")) return { type: "unknown" };
   const id = parts[2].slice(0, -".md".length);
   if (parts[1] === "domains") return { type: "domain", id };
@@ -56,4 +61,12 @@ export function entryPath(kind, id) {
  */
 export function domainPath(id) {
   return `${CATALOG_DIR}/domains/${id}.md`;
+}
+
+/**
+ * @param {string} key  A record key, as recordKey gives it.
+ * @returns {string} The ExtractRecord's path, catalog/evidence/<key>.yml.
+ */
+export function recordPath(key) {
+  return `${CATALOG_DIR}/${EVIDENCE_FOLDER}/${key}.yml`;
 }
