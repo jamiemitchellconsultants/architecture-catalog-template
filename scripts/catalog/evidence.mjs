@@ -4,6 +4,8 @@
 // a maintainer last fetched it. Everything here is pure: no file, network or clock access, except
 // that the caller passes the time in.
 
+import { daysSince } from "./rules/stale-authority.mjs";
+
 /** The record schemaVersion this toolkit writes and reads. */
 export const RECORD_VERSION = 1;
 
@@ -116,4 +118,113 @@ export function renderRecord(record) {
     ...(record.reviews.length === 0 ? ["reviews: []"] : ["reviews:", ...record.reviews.map(review)]),
     "",
   ].join("\n");
+}
+
+/** How many days after the extract last changed a record counts as old (B5). */
+export const OLD_AFTER_DAYS = 90;
+
+/** How many fact ids an awaiting-review warning lists before it says how many more there are (B3). */
+export const AWAITING_LISTED = 10;
+
+/**
+ * @param {import("./types.mjs").Catalog} catalog
+ * @returns {import("./types.mjs").RecordFile[]} The records whose content parsed and names a
+ *   repository, in path order; the shape rule reports the rest.
+ */
+export function readableRecords(catalog) {
+  return (catalog.extractRecords ?? []).filter((record) => record.data !== null && typeof record.data.repository === "string");
+}
+
+/**
+ * @param {import("./types.mjs").RecordFile} record
+ * @returns {{id: string, topic?: string, superseded?: {cause?: string, replacedBy?: string[]}}[]}
+ *   Its facts that have a string id, in file order.
+ */
+function recordFacts(record) {
+  return (Array.isArray(record.data.facts) ? record.data.facts : []).filter((fact) => fact !== null && typeof fact === "object" && typeof fact.id === "string");
+}
+
+/**
+ * @param {import("./types.mjs").EntryFile} entry
+ * @returns {object[]} The entry's citations that name an ExtractedFact, in file order.
+ */
+export function factCitations(entry) {
+  const sources = Array.isArray(entry.doc?.frontmatter?.sources) ? entry.doc.frontmatter.sources : [];
+  return sources.filter((source) => source !== null && typeof source === "object" && Object.hasOwn(source, "fact"));
+}
+
+/**
+ * Says what the catalog's records know of one fact citation.
+ * @param {object} citation  A citation that names a fact.
+ * @param {import("./types.mjs").RecordFile[]} records  From readableRecords.
+ * @returns {{state: "in-force"|"superseded"|"unrecorded", record?: import("./types.mjs").RecordFile, cause?: string, replacedBy?: string[]}}
+ *   unrecorded when no record names the citation's repository, or its record does not hold the fact.
+ */
+export function citationState(citation, records) {
+  const record = records.find((item) => item.data.repository === citation.repository);
+  const fact = record === undefined ? undefined : recordFacts(record).find((item) => item.id === citation.fact);
+  if (fact === undefined) return { state: "unrecorded" };
+  if (fact.superseded === undefined) return { state: "in-force", record };
+  const replacedBy = Array.isArray(fact.superseded?.replacedBy) ? fact.superseded.replacedBy.map(String) : [];
+  return { state: "superseded", record, cause: String(fact.superseded?.cause), replacedBy };
+}
+
+/**
+ * The facts of a record that await review: in force, cited by no entry, and covered by no FactReview (B3, B7, B8).
+ * @param {import("./types.mjs").RecordFile} record
+ * @param {import("./types.mjs").EntryFile[]} entries  Every entry of the catalog.
+ * @returns {string[]} Fact ids, sorted by number.
+ */
+export function awaitingReview(record, entries) {
+  const { repository } = record.data;
+  const cited = new Set(entries.flatMap(factCitations).filter((citation) => citation.repository === repository).map((citation) => String(citation.fact)));
+  const reviewed = new Set((Array.isArray(record.data.reviews) ? record.data.reviews : []).map((review) => review?.fact));
+  return recordFacts(record)
+    .filter((fact) => fact.superseded === undefined && !cited.has(fact.id) && !reviewed.has(fact.id))
+    .map((fact) => fact.id)
+    .sort((a, b) => factNumber(a) - factNumber(b));
+}
+
+/**
+ * @param {import("./types.mjs").RecordFile} record
+ * @param {Date} now
+ * @returns {number|null} How many days ago the extract last changed, when that is more than
+ *   OLD_AFTER_DAYS; null otherwise, or when the date is not a real one (B5).
+ */
+export function oldAge(record, now) {
+  const days = daysSince(record.data.exportedOn, now);
+  return days !== null && days > OLD_AFTER_DAYS ? days : null;
+}
+
+/**
+ * Everything the nudge knows about a catalog, from one pass over its records and entries (B3–B6, B10).
+ * @param {import("./types.mjs").Catalog} catalog
+ * @param {Date} now
+ * @returns {{
+ *   awaiting: {record: import("./types.mjs").RecordFile, facts: string[]}[],
+ *   superseded: {entry: import("./types.mjs").EntryFile, fact: string, record: import("./types.mjs").RecordFile, cause: string, replacedBy: string[]}[],
+ *   old: {record: import("./types.mjs").RecordFile, days: number}[],
+ *   unrecorded: string[],
+ * }} awaiting and old in record path order; superseded in entry path order, each fact of an entry
+ *   once; unrecorded is the cited group repositories that have no record, sorted.
+ */
+export function evidenceSummary(catalog, now) {
+  const records = readableRecords(catalog);
+  const entries = catalog.entries ?? [];
+  const awaiting = records.map((record) => ({ record, facts: awaitingReview(record, entries) })).filter((item) => item.facts.length > 0);
+  const old = records.map((record) => ({ record, days: oldAge(record, now) })).filter((item) => item.days !== null);
+  const superseded = [];
+  const unrecorded = new Set();
+  for (const entry of entries) {
+    const seen = new Set();
+    for (const citation of factCitations(entry)) {
+      const known = citationState(citation, records);
+      if (known.state === "superseded" && !seen.has(String(citation.fact))) {
+        seen.add(String(citation.fact));
+        superseded.push({ entry, fact: String(citation.fact), record: known.record, cause: known.cause, replacedBy: known.replacedBy });
+      }
+      if (!records.some((record) => record.data.repository === citation.repository)) unrecorded.add(String(citation.repository));
+    }
+  }
+  return { awaiting, superseded, old, unrecorded: [...unrecorded].sort() };
 }

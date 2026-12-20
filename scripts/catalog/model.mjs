@@ -7,6 +7,7 @@ import { parse as parseYaml } from "yaml";
 import { finding } from "./findings.mjs";
 import { findSection, parseDocument, parseLink } from "./markdown.mjs";
 import { classifyPath, FILES } from "./paths.mjs";
+import { parseRecordText } from "./record-text.mjs";
 import { compareOrdinal } from "./order.mjs";
 
 /** Every GuidanceStrength value, strongest first. Required marks a house mandate. */
@@ -77,12 +78,14 @@ export function readLinks(doc) {
  * @param {string[]} files  Every listed path.
  * @param {string} path     The file to read.
  * @param {import("./types.mjs").Finding[]} problems  Receives a finding when the file is not valid.
+ * @param {(text: string) => any} [parse]  The parser; parseRecordText for an ExtractRecord, which
+ *   gives what the YAML parser gives, faster.
  * @returns {Record<string, any>|null} The parsed mapping, or null when absent or not valid.
  */
-function readYamlFile(source, files, path, problems) {
+function readYamlFile(source, files, path, problems, parse = parseYaml) {
   if (!files.includes(path)) return null;
   try {
-    const value = parseYaml(source.read(path));
+    const value = parse(source.read(path));
     if (value === null || typeof value !== "object" || Array.isArray(value)) {
       problems.push(finding("catalog-files", path, "file", "expected a set of key: value lines"));
       return null;
@@ -117,7 +120,7 @@ export function loadCatalog(source) {
       if (place.type === "entry") entries.push({ path, id: place.id, kind: place.kind, doc, links: readLinks(doc) });
       else domains.push({ path, id: place.id, doc });
     } else if (place.type === "record") {
-      extractRecords.push({ path, key: place.key, data: readYamlFile(source, files, path, problems) });
+      extractRecords.push({ path, key: place.key, data: readYamlFile(source, files, path, problems, parseRecordText) });
     } else if (place.type === "unknown") {
       problems.push(
         finding(

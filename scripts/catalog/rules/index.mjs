@@ -5,6 +5,7 @@ import { citationsRule } from "./citations.mjs";
 import { controlledValuesRule } from "./controlled-values.mjs";
 import { deletionRule } from "./deletion.mjs";
 import { domainsRule } from "./domains.mjs";
+import { evidenceReviewRule } from "./evidence-review.mjs";
 import { extractRecordsRule } from "./extract-records.mjs";
 import { guidanceTextRule } from "./guidance-text.mjs";
 import { identityRule } from "./identity.mjs";
@@ -28,4 +29,5 @@ export const RULES = [
   extractRecordsRule,
   deletionRule,
   staleAuthorityRule,
+  evidenceReviewRule,
 ];
