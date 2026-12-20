@@ -5,7 +5,8 @@
 // who will be able to read the entry and whether the description records the maintainer's
 // confirmation that the repository's owner team allows it; a missing confirmation is shown, not
 // blocked (U53). The comment carries a marker, so each run updates the same comment instead of
-// adding another.
+// adding another. When the catalog's ExtractRecord files show evidence awaiting review, it carries
+// one line with the counts, which never blocks the merge (B6, B10).
 
 import { classifyPath } from "./paths.mjs";
 import { isPositive, POSITIVE_STRENGTHS, strengthList } from "./model.mjs";
@@ -13,12 +14,42 @@ import { isPositive, POSITIVE_STRENGTHS, strengthList } from "./model.mjs";
 const POSITIVE = strengthList(POSITIVE_STRENGTHS);
 import { PUBLICATION_STATEMENT, recordsConfirmation } from "./pr-description.mjs";
 import { isRepositoryCitation } from "./rules/citations.mjs";
+import { evidenceSummary, OLD_AFTER_DAYS } from "./evidence.mjs";
 
 /** The hidden line that marks the reviewer notice comment. */
 export const NOTICE_MARKER = "<!-- catalog-reviewer-notice -->";
 
 /** What the comment says once no notice applies, for example after the entry became negative. */
-export const NO_NOTICE = `${NOTICE_MARKER}\nNo reviewer notice applies: this pull request no longer adds or changes a ${POSITIVE} entry, or an entry drawn from a group repository.\n`;
+export const NO_NOTICE = `${NOTICE_MARKER}\nNo reviewer notice applies: this pull request no longer adds or changes a ${POSITIVE} entry, or an entry drawn from a group repository, and no evidence awaits review.\n`;
+
+/**
+ * @param {number} count
+ * @param {string} one    The phrase for one.
+ * @param {string} many   The phrase for any other number.
+ * @returns {string} Such as "1 fact awaiting review" or "3 facts awaiting review".
+ */
+function counted(count, one, many) {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/**
+ * The reviewer notice's evidence line (B6, B10).
+ * @param {import("./types.mjs").Catalog} head
+ * @param {Date} now
+ * @returns {string|null} One line of Markdown with the counts, or null when every count is zero.
+ */
+export function evidenceLine(head, now) {
+  const { awaiting, superseded, old, unrecorded } = evidenceSummary(head, now);
+  const facts = awaiting.reduce((sum, item) => sum + item.facts.length, 0);
+  if (facts + superseded.length + old.length + unrecorded.length === 0) return null;
+  const parts = [
+    counted(facts, "fact awaiting review", "facts awaiting review"),
+    counted(superseded.length, "citation of a superseded fact", "citations of superseded facts"),
+    counted(old.length, `group repository whose extract last changed more than ${OLD_AFTER_DAYS} days ago`, `group repositories whose extract last changed more than ${OLD_AFTER_DAYS} days ago`),
+    counted(unrecorded.length, "cited group repository with no extract record", "cited group repositories with no extract record"),
+  ];
+  return `**Evidence awaiting review.** ${parts.join(", ")}. The catalog-check warnings name each one, and recording a group with import-record lets the catalog nudge about it. None of this blocks the merge.`;
+}
 
 /**
  * @param {import("./types.mjs").EntryFile} entry
@@ -39,15 +70,17 @@ function citedRepositories(entry) {
 
 /**
  * Builds the reviewer notice for a pull request.
- * @param {{head: import("./types.mjs").Catalog, changes: import("./types.mjs").Change[], body?: string|null}} input
+ * @param {{head: import("./types.mjs").Catalog, changes: import("./types.mjs").Change[], body?: string|null, now?: Date}} input
  *   head is the catalog at the pull request's head; changes are its changes from the base; body is
- *   the pull request's description, or null when it is not known.
+ *   the pull request's description, or null when it is not known; now is injected so the age of
+ *   an extract is repeatable.
  * @returns {string|null} The comment's Markdown, starting with NOTICE_MARKER: the instructions for
  *   each Required, Preferred or Permitted entry added or changed, then the publication statement for each
  *   entry added or changed that cites a GroupRepository, with whether the description records the
- *   owner team's confirmation. Null when neither applies.
+ *   owner team's confirmation, then the evidence line when any evidence awaits review (B6). Null
+ *   when none applies.
  */
-export function buildNotice({ head, changes, body = null }) {
+export function buildNotice({ head, changes, body = null, now = new Date() }) {
   const byPath = new Map(head.entries.map((entry) => [entry.path, entry]));
   const changed = changes
     .filter((change) => change.status !== "D" && classifyPath(change.path).type === "entry")
@@ -78,6 +111,8 @@ export function buildNotice({ head, changes, body = null }) {
       }`,
     ]);
   }
+  const evidence = evidenceLine(head, now);
+  if (evidence !== null) blocks.push([evidence]);
   if (blocks.length === 0) return null;
   return [NOTICE_MARKER, ...blocks.flatMap((block, i) => (i === 0 ? block : ["", ...block])), ""].join("\n");
 }
