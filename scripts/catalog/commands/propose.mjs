@@ -19,9 +19,27 @@ import { formatFindings } from "../report.mjs";
 import { gitSource, workingTreeSource } from "../sources.mjs";
 import { validateCatalog } from "../validate.mjs";
 import { run as build } from "./build.mjs";
+import { writeRecordFromFetch } from "./import-record.mjs";
 
 /** One line for the help text. */
 export const summary = "Save an accepted draft: new branch, generated text and validation, then commit, push and open the pull request.";
+
+/**
+ * Refreshes the ExtractRecord of the group a fetch holds, so it is committed with the drafts that
+ * cite it (B2). A group with no extract, or one the reader refused in part, keeps its record as it
+ * is, and the line says why.
+ * @param {string} dir  The fetched folder.
+ * @param {string} cwd  The catalog's clone.
+ * @returns {string} One line for the maintainer.
+ */
+export function refreshRecord(dir, cwd) {
+  try {
+    const { path } = writeRecordFromFetch({ dir, cwd });
+    return `Refreshed ${path} from the fetch.\n`;
+  } catch (error) {
+    return `The extract record was not refreshed: ${error.message}\n`;
+  }
+}
 
 /** What propose says when validation fails. */
 export const NOTHING_SAVED = "Nothing was committed or pushed. Fix the findings and run propose again.";
@@ -82,7 +100,8 @@ export function defaultTitle(entries) {
  *   each draft entry's id the content the import could not read, as parseUnreadable describes;
  *   --mandate-file <file>, the statement, from the maintainer or a cited source, that a Required
  *   entry's choice is mandatory, which the description quotes (B25); --fetched <folder>, the folder
- *   import-fetch made, from which the description shows whether each cited fact was confirmed (B17);
+ *   import-fetch made, from which the description shows whether each cited fact was confirmed (B17)
+ *   and the group's ExtractRecord is refreshed (B2);
  *   --dry-run, which stops after validation, on the current branch, and prints the description.
  * @param {import("../types.mjs").Io} io
  * @returns {Promise<number>} EXIT.OK when the pull request is open (or the dry run passed);
@@ -162,6 +181,7 @@ export async function run(argv, io) {
   }
 
   if (!values["dry-run"] && !onBranch) run("switch", "--quiet", "--create", values.branch);
+  if (values.fetched !== undefined) io.stdout(refreshRecord(resolve(cwd, values.fetched), cwd));
   await build([], io);
   const changes = changesBetween(mergeBase, null, cwd);
   const head = loadCatalog(workingTreeSource(cwd));
