@@ -1179,9 +1179,9 @@ When Task 9 is pushed, run `npm run acceptance`. Compare any failure with the sa
 
 ```bash
 cat > .git/handoff.md <<'END'
-Increment 03 (the source repository rollup) is built: B14, B15, B16, B17, B18, B20. Next: increment 04, the skill and the sample (Tasks 10-11).
+Increment 03 (the source repository rollup) is built: B14, B15, B16, B17, B18, B20. Next: increment 04, enable, not restrict (Tasks 10-14).
 END
 node scripts/feature.mjs handoff --feature 60 --body-file .git/handoff.md
 ```
 
-Then stop. The next session starts at [04](04-skill-and-sample.md).
+Then stop. The next session starts at [04](04-enable-not-restrict.md).

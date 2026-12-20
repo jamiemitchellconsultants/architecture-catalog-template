@@ -1,12 +1,12 @@
-# 05 — Evidence through a division (Tasks 12–13)
+# 06 — Evidence through a division (Tasks 17–18)
 
 [← Overview](00-overview.md) · [Ontology](../../ontology.md)
 
-This increment delivers B9, and respects Q1 and Q2. It depends on increments 01 and 02, and on the shape confluence-ontology-import#112 gives the division section of a group's configuration. When it is done, a record names the division its extract came through, and every nudge warning for that group names it. Before starting, check that #112's architecture phase has merged and still records the division as `division: {repository, commit}` in `confluence-import.json`; if it fixed another shape, stop and ask for this increment to be amended.
+This increment delivers B9, and respects Q1 and Q2. It depends on increments 01, 02 and 04, and on the `divisionEvidence` section that confluence-ontology-import's ADR 0018 fixes in a group's `confluence-import.json`. When it is done, a record names the division its extract came through, and every nudge warning for that group names it.
 
-### Task 12: Record the division a group's extract came through
+### Task 17: Record the division a group's extract came through
 
-import-record reads the group's own configuration, `confluence-import.json` at the fetched revision, and when it names a division with a repository and a full commit, writes them into the `ExtractRecord` as `division` and says so in its output (B9). A group with no configuration, no division, a division without a full commit, or a configuration that is not JSON records none. The shape read, `division: {repository, commit}`, is the provisional one from confluence-ontology-import#112's behaviours (B11 there: the group config records the division's repository, commit, commit date and source id). If #112's architecture fixes a different key or shape, amend this task before executing it.
+import-record reads the group's own configuration, `confluence-import.json` at the fetched revision, and when its `divisionEvidence` section (confluence-ontology-import ADR 0018: `repository`, `sourceId`, `commit`, `committedAt`) has a repository and a full commit, writes them into the `ExtractRecord` as `division` and says so in its output (B9). A group with no configuration, no `divisionEvidence` section, one without a full commit or a repository, or a configuration that is not JSON records none. The `divisions` key lists the divisions the group's glossary joins and is not evidence, and an older `division` key is not read.
 
 **Files:**
 
@@ -15,7 +15,7 @@ import-record reads the group's own configuration, `confluence-import.json` at t
 
 **Interfaces:**
 
-Consumes: From Task 3: `groupDivision`'s place in `writeRecordFromFetch`, and `renderRecord`, which already writes a division. From Task 2: `FULL_COMMIT`.
+Consumes: From increment 01: `groupDivision`'s place in `writeRecordFromFetch`, `renderRecord`, which already writes a division, and `FULL_COMMIT`.
 
 Produces (keep every doc comment in the implementation):
 
@@ -27,12 +27,15 @@ export const GROUP_CONFIG = "confluence-import.json";
 
 /**
  * The division a group's own configuration names its extract as coming through (B9): the
- * repository and full commit of the DivisionOntology export it was written from. The format is
- * confluence-ontology-import#112's provisional division section, `division: {repository, commit}`.
+ * repository and full commit of the division export it was written from, from the
+ * `divisionEvidence` section confluence-ontology-import's ADR 0018 fixes (`repository`, `sourceId`,
+ * `commit`, `committedAt`). The `divisions` key lists the divisions the group's glossary joins and
+ * is not read here.
  * @param {string} dir       The fetched clone.
  * @param {string} revision  The commit it is pinned to.
  * @returns {{repository: string, commit: string}|null} The division, or null when the group's
- *   configuration is missing, unreadable, or names no division with a repository and full commit.
+ *   configuration is missing, unreadable, or pins no division evidence with a repository and a full
+ *   commit.
  */
 export function groupDivision(dir, revision) { … }
 ```
@@ -74,8 +77,20 @@ async function recordWith(config) {
   return { code, stdout: c.stdout(), text, catalogRoot: catalog.root, dir, revision: group.first };
 }
 
-test("B9: a group whose configuration names its division records the division's repository and commit", async () => {
-  const result = await recordWith({ sourceKind: "division", division: { repository: DIVISION, commit: DIVISION_COMMIT, source: "fare-engine" } });
+/**
+ * @param {object} [changes]  Fields to replace in the divisionEvidence section.
+ * @returns {object} A group configuration whose divisionEvidence section pins the division export
+ *   (confluence-ontology-import ADR 0018), beside the divisions its glossary joins.
+ */
+function pinned(changes = {}) {
+  return {
+    divisions: ["example-org/travel-division-ontology"],
+    divisionEvidence: { repository: DIVISION, sourceId: "fare-engine", commit: DIVISION_COMMIT, committedAt: "2026-12-10T08:00:00Z", ...changes },
+  };
+}
+
+test("B9: a group whose configuration pins its division evidence records the division's repository and commit", async () => {
+  const result = await recordWith(pinned());
   assert.equal(result.code, EXIT.OK);
   assert.match(result.text, new RegExp(`\\ndivision:\\n  repository: "${DIVISION}"\\n  commit: "${DIVISION_COMMIT}"\\nfacts:`));
   assert.match(result.stdout, new RegExp(`, through ${DIVISION} at a1b2c3d\\n$`));
@@ -83,8 +98,9 @@ test("B9: a group whose configuration names its division records the division's 
   assert.deepEqual(validateCatalog({ head, base: null, changes: [] }).errors, []);
 });
 
-test("B9: a group that names no division, or none with a full commit, records none", async () => {
-  for (const config of [null, { sourceKind: "repository" }, { division: { repository: DIVISION, commit: "main" } }, "{ not json"]) {
+test("B9: a group with no divisionEvidence section, or one with no full commit, records none; the divisions it joins are not evidence", async () => {
+  const configs = [null, { divisions: [DIVISION] }, pinned({ commit: "main" }), pinned({ repository: " " }), { division: { repository: DIVISION, commit: DIVISION_COMMIT } }, "{ not json"];
+  for (const config of configs) {
     const result = await recordWith(config);
     assert.equal(result.code, EXIT.OK, JSON.stringify(config));
     assert.doesNotMatch(result.text, /\ndivision:/, JSON.stringify(config));
@@ -93,7 +109,7 @@ test("B9: a group that names no division, or none with a full commit, records no
 });
 
 test("B9: groupDivision reads the configuration at the pinned revision, not the working tree", async () => {
-  const result = await recordWith({ division: { repository: DIVISION, commit: DIVISION_COMMIT } });
+  const result = await recordWith(pinned());
   assert.deepEqual(groupDivision(result.dir, result.revision), { repository: DIVISION, commit: DIVISION_COMMIT });
 });
 ```
@@ -110,10 +126,10 @@ test("B9: groupDivision reads the configuration at the pinned revision, not the 
    import { parse as parseYaml } from "yaml";
    import { EXIT, parseOptions, UsageError } from "../cli.mjs";
    import { EXTRACT_DIR, readExtract } from "../extract.mjs";
-   import { FACT_ID, recordFromExtract, recordKey, renderRecord, factNumber } from "../evidence.mjs";
+   import { awaitingReview, FACT_ID, recordFromExtract, recordKey, renderRecord, sortReviews } from "../evidence.mjs";
    import { git } from "../git.mjs";
    import { readManifest } from "../import-fetch.mjs";
-   import { recordPath } from "../paths.mjs";
+   import { loadCatalog } from "../model.mjs";
    ```
 
    With:
@@ -122,10 +138,10 @@ test("B9: groupDivision reads the configuration at the pinned revision, not the 
    import { parse as parseYaml } from "yaml";
    import { EXIT, parseOptions, UsageError } from "../cli.mjs";
    import { EXTRACT_DIR, readExtract } from "../extract.mjs";
-   import { FACT_ID, FULL_COMMIT, recordFromExtract, recordKey, renderRecord, factNumber } from "../evidence.mjs";
+   import { awaitingReview, FACT_ID, FULL_COMMIT, recordFromExtract, recordKey, renderRecord, sortReviews } from "../evidence.mjs";
    import { git } from "../git.mjs";
    import { readManifest } from "../import-fetch.mjs";
-   import { recordPath } from "../paths.mjs";
+   import { loadCatalog } from "../model.mjs";
    ```
 
 
@@ -159,12 +175,15 @@ test("B9: groupDivision reads the configuration at the pinned revision, not the 
 
    /**
     * The division a group's own configuration names its extract as coming through (B9): the
-    * repository and full commit of the DivisionOntology export it was written from. The format is
-    * confluence-ontology-import#112's provisional division section, `division: {repository, commit}`.
+    * repository and full commit of the division export it was written from, from the
+    * `divisionEvidence` section confluence-ontology-import's ADR 0018 fixes (`repository`, `sourceId`,
+    * `commit`, `committedAt`). The `divisions` key lists the divisions the group's glossary joins and
+    * is not read here.
     * @param {string} dir       The fetched clone.
     * @param {string} revision  The commit it is pinned to.
     * @returns {{repository: string, commit: string}|null} The division, or null when the group's
-    *   configuration is missing, unreadable, or names no division with a repository and full commit.
+    *   configuration is missing, unreadable, or pins no division evidence with a repository and a full
+    *   commit.
     */
    export function groupDivision(dir, revision) {
      let config;
@@ -173,10 +192,10 @@ test("B9: groupDivision reads the configuration at the pinned revision, not the 
      } catch {
        return null;
      }
-     const division = config?.division;
-     if (division === null || typeof division !== "object") return null;
-     if (typeof division.repository !== "string" || division.repository.trim() === "" || !FULL_COMMIT.test(String(division.commit))) return null;
-     return { repository: division.repository, commit: division.commit };
+     const pin = config?.divisionEvidence;
+     if (pin === null || typeof pin !== "object") return null;
+     if (typeof pin.repository !== "string" || pin.repository.trim() === "" || !FULL_COMMIT.test(String(pin.commit))) return null;
+     return { repository: pin.repository, commit: pin.commit };
    }
 
    /**
@@ -249,7 +268,7 @@ test("B9: groupDivision reads the configuration at the pinned revision, not the 
    git push
    ```
 
-### Task 13: Name the division in nudge warnings
+### Task 18: Name the division in nudge warnings
 
 Every nudge warning for a group whose `ExtractRecord` names a division names the group as "<group> (via <division> at <short commit>)", so a maintainer knows the evidence came through the division and from which commit (B9). A group with no division is named as before.
 
@@ -261,7 +280,7 @@ Every nudge warning for a group whose `ExtractRecord` names a division names the
 
 **Interfaces:**
 
-Consumes: From Tasks 5 and 12: the nudge messages and the record's `division`.
+Consumes: From Tasks 12 and 17: the nudge messages and the record's `division`.
 
 Produces (keep every doc comment in the implementation):
 
@@ -282,7 +301,7 @@ export function groupName(record) { … }
 ```js
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupName, readableRecords } from "../evidence.mjs";
+import { groupName, usableRecords } from "../evidence.mjs";
 import { recordPath } from "../paths.mjs";
 import { catalogFrom, entryMarkdown, minimalCatalogFiles } from "../test-support.mjs";
 import { nudgeFindings } from "./evidence-review.mjs";
@@ -323,7 +342,7 @@ test("B9: a group whose record names no division is named as before", () => {
   const findings = nudgeFindings(catalogWith(undefined), NOW);
   assert.equal(findings.length, 3);
   for (const finding of findings) assert.doesNotMatch(finding.message, /\(via /);
-  assert.equal(groupName(readableRecords(catalogWith(undefined))[0]), GROUP);
+  assert.equal(groupName(usableRecords(catalogWith(undefined))[0]), GROUP);
 });
 ```
 
@@ -339,7 +358,7 @@ test("B9: a group whose record names no division is named as before", () => {
      ].join("\n");
    }
 
-   /** How many days after the extract last changed a record counts as old (B5). */
+   /** The default of evidence.oldAfterDays: how many days after the extract last changed a record counts as old (B5, B22). */
    export const OLD_AFTER_DAYS = 90;
    ```
 
@@ -361,7 +380,7 @@ test("B9: a group whose record names no division is named as before", () => {
      return `${repository} (via ${division.repository} at ${String(division.commit).slice(0, 7)})`;
    }
 
-   /** How many days after the extract last changed a record counts as old (B5). */
+   /** The default of evidence.oldAfterDays: how many days after the extract last changed a record counts as old (B5, B22). */
    export const OLD_AFTER_DAYS = 90;
    ```
 
@@ -370,13 +389,13 @@ test("B9: a group whose record names no division is named as before", () => {
    Edit 1. Replace:
 
    ```js
-   // their record shows superseded, and about extracts that last changed more than OLD_AFTER_DAYS ago.
+   // evidence.oldAfterDays ago (90 by default, 0 for never; B22).
    // Every finding is a warning, which reports and never fails a check (B12, B13): the nudge never
    // blocks. It reports at most one finding per group for each of the first and last, and one per
    // entry and fact for the second, whatever the number of facts (Q3).
 
    import { finding } from "../findings.mjs";
-   import { AWAITING_LISTED, evidenceSummary, OLD_AFTER_DAYS } from "../evidence.mjs";
+   import { evidenceSettings, evidenceSummary } from "../evidence.mjs";
 
    const RULE = "evidence-review";
    ```
@@ -384,14 +403,14 @@ test("B9: a group whose record names no division is named as before", () => {
    With:
 
    ```js
-   // their record shows superseded, and about extracts that last changed more than OLD_AFTER_DAYS ago.
+   // evidence.oldAfterDays ago (90 by default, 0 for never; B22).
    // Every finding is a warning, which reports and never fails a check (B12, B13): the nudge never
    // blocks. It reports at most one finding per group for each of the first and last, and one per
    // entry and fact for the second, whatever the number of facts (Q3). A group whose record names the
    // division its extract came through is named with that division and its commit (B9).
 
    import { finding } from "../findings.mjs";
-   import { AWAITING_LISTED, evidenceSummary, groupName, OLD_AFTER_DAYS } from "../evidence.mjs";
+   import { evidenceSettings, evidenceSummary, groupName } from "../evidence.mjs";
 
    const RULE = "evidence-review";
    ```
@@ -400,17 +419,17 @@ test("B9: a group whose record names no division is named as before", () => {
    Edit 2. Replace:
 
    ```js
-     const out = [];
      for (const { record, facts } of awaiting) {
        const count = facts.length === 1 ? "1 fact" : `${facts.length} facts`;
-       out.push(finding(RULE, record.path, "facts", `${count} of ${record.data.repository} in force ${facts.length === 1 ? "is" : "are"} cited by no entry and ${facts.length === 1 ? "has" : "have"} no FactReview: ${listed(facts)}. Review them with catalog-import against the group: cite each fact an entry rests on, or record a FactReview with import-record --review for each one that supports none`, "warning"));
+       const more = listedFactIds !== 0 && facts.length > listedFactIds ? ". evidence.listedFactIds in catalog/catalog.yml sets how many ids are listed, and 0 lists them all" : "";
+       out.push(finding(RULE, record.path, "facts", `${count} of ${record.data.repository} in force ${facts.length === 1 ? "is" : "are"} cited by no entry and ${facts.length === 1 ? "has" : "have"} no FactReview: ${listed(facts, listedFactIds)}. Review them with catalog-import against the group: cite each fact an entry rests on, or record a FactReview with import-record --review for each one that supports none${more}`, "warning"));
      }
      for (const { entry, fact, record, cause, replacedBy } of superseded) {
        const replaced = replacedBy.length > 0 ? `replaced by ${replacedBy.join(", ")}` : "with nothing replacing it";
        out.push(finding(RULE, entry.path, "sources", `cites ${fact} of ${record.data.repository}, which its ExtractRecord shows superseded (${cause}), ${replaced}. Run import-compare against the group to see the change and choose what to cite`, "warning"));
      }
      for (const { record, days } of old) {
-       out.push(finding(RULE, record.path, "exportedOn", `the extract of ${record.data.repository} last changed on ${record.data.exportedOn}, ${days} days ago, more than ${OLD_AFTER_DAYS}. Its owner team can re-run the export, and a maintainer can then fetch the group and run import-record again`, "warning"));
+       out.push(finding(RULE, record.path, "exportedOn", `the extract of ${record.data.repository} last changed on ${record.data.exportedOn}, ${days} days ago, more than ${oldAfterDays}. Its owner team can re-run the export, and a maintainer can then fetch the group and run import-record again; evidence.oldAfterDays in catalog/catalog.yml sets this age, and 0 turns this warning off`, "warning"));
      }
      return out;
    }
@@ -419,17 +438,17 @@ test("B9: a group whose record names no division is named as before", () => {
    With:
 
    ```js
-     const out = [];
      for (const { record, facts } of awaiting) {
        const count = facts.length === 1 ? "1 fact" : `${facts.length} facts`;
-       out.push(finding(RULE, record.path, "facts", `${count} of ${groupName(record)} in force ${facts.length === 1 ? "is" : "are"} cited by no entry and ${facts.length === 1 ? "has" : "have"} no FactReview: ${listed(facts)}. Review them with catalog-import against the group: cite each fact an entry rests on, or record a FactReview with import-record --review for each one that supports none`, "warning"));
+       const more = listedFactIds !== 0 && facts.length > listedFactIds ? ". evidence.listedFactIds in catalog/catalog.yml sets how many ids are listed, and 0 lists them all" : "";
+       out.push(finding(RULE, record.path, "facts", `${count} of ${groupName(record)} in force ${facts.length === 1 ? "is" : "are"} cited by no entry and ${facts.length === 1 ? "has" : "have"} no FactReview: ${listed(facts, listedFactIds)}. Review them with catalog-import against the group: cite each fact an entry rests on, or record a FactReview with import-record --review for each one that supports none${more}`, "warning"));
      }
      for (const { entry, fact, record, cause, replacedBy } of superseded) {
        const replaced = replacedBy.length > 0 ? `replaced by ${replacedBy.join(", ")}` : "with nothing replacing it";
        out.push(finding(RULE, entry.path, "sources", `cites ${fact} of ${groupName(record)}, which its ExtractRecord shows superseded (${cause}), ${replaced}. Run import-compare against the group to see the change and choose what to cite`, "warning"));
      }
      for (const { record, days } of old) {
-       out.push(finding(RULE, record.path, "exportedOn", `the extract of ${groupName(record)} last changed on ${record.data.exportedOn}, ${days} days ago, more than ${OLD_AFTER_DAYS}. Its owner team can re-run the export, and a maintainer can then fetch the group and run import-record again`, "warning"));
+       out.push(finding(RULE, record.path, "exportedOn", `the extract of ${groupName(record)} last changed on ${record.data.exportedOn}, ${days} days ago, more than ${oldAfterDays}. Its owner team can re-run the export, and a maintainer can then fetch the group and run import-record again; evidence.oldAfterDays in catalog/catalog.yml sets this age, and 0 turns this warning off`, "warning"));
      }
      return out;
    }
@@ -453,11 +472,11 @@ test("B9: a group whose record names no division is named as before", () => {
 
 ## Build handoff
 
-When Task 13 is pushed, run `npm run acceptance`. Compare any failure with the same command on a clean `origin/main` checkout, as the overview says: a test that fails there too is the environment's, and any other failure is this increment's to fix. Check that CI is green on the pushed commit. Then tick each criterion in the [Dev] Build section of feature #60 with `node scripts/feature.mjs tick --feature 60 --phase dev-build --text "<the criterion's text>"`, and post the handoff to the user phase:
+When Task 18 is pushed, run `npm run acceptance`. Compare any failure with the same command on a clean `origin/main` checkout, as the overview says: a test that fails there too is the environment's, and any other failure is this increment's to fix. Check that CI is green on the pushed commit. Then tick each criterion in the [Dev] Build section of feature #60 with `node scripts/feature.mjs tick --feature 60 --phase dev-build --text "<the criterion's text>"`, and post the handoff to the user phase:
 
 ```bash
 cat > .git/handoff.md <<'END'
-Build complete: increments 01-05, B1-B21, on the build branch. Next: feature-user writes the runbook, user guide and acceptance and opens the build pull request.
+Build complete: increments 01-06, B1-B23. Next: feature-user writes the runbook, user guide and acceptance and opens the build pull request.
 END
 node scripts/feature.mjs handoff --feature 60 --body-file .git/handoff.md
 ```

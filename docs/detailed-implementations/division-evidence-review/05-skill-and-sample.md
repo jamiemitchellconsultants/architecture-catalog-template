@@ -1,12 +1,12 @@
-# 04 — The skill and the sample (Tasks 10–11)
+# 05 — The skill and the sample (Tasks 15–16)
 
 [← Overview](00-overview.md) · [Ontology](../../ontology.md)
 
-This increment delivers B19 and B21, and respects Q1 and Q4. It depends on increments 01 to 03. When it is done, catalog-import records extracts and reviews as part of every import, the `SampleCatalog` shows the nudge on the template's own pull requests, and init-catalog removes the sample's record.
+This increment delivers B19 and B21, and respects Q1 and Q4. It depends on increments 01 to 04. When it is done, catalog-import records extracts and reviews as part of every import, the `SampleCatalog` shows the nudge on the template's own pull requests, and init-catalog removes the sample's record.
 
-### Task 10: catalog-import records extracts and fact reviews
+### Task 15: catalog-import records extracts and fact reviews
 
-The catalog-import skill runs `import-record --fetched` as soon as import-fetch reports a code extract (B1), offers `import-record --review` for a fact in force that the maintainer decides supports no entry, with their own reason, and never on their behalf (B7), and can propose a refreshed record alone when nothing is drafted (B1, B2). An abandoned import restores the record with the rest. When it asks for a strength, it shows no count of repositories, no fact awaiting review and no extract age (B19), as #44's repository-export-import#B15 already requires. The three copies of the skill must stay identical: `scripts/catalog/skills.test.mjs` checks that they agree, so make each edit in all three files.
+The catalog-import skill runs `import-record --fetched` as soon as import-fetch reports a code extract (B1), says that a maintainer may write or correct a record by hand and validation warns about anything it cannot use (B23), offers `import-record --review` for facts the maintainer decides support no entry, several at once or every fact awaiting review, with a reason only if they give one, and never on their behalf (B7), mentions `--no-record` (B2), and can propose a refreshed record alone when nothing is drafted (B1, B2). An abandoned import restores the record with the rest. When it asks for a strength, it shows no count of repositories, no fact awaiting review and no extract age (B19), as #44's repository-export-import#B15 already requires. The three copies of the skill must stay identical: `scripts/catalog/skills.test.mjs` checks that they agree, so make each edit in all three files.
 
 **Files:**
 
@@ -17,7 +17,7 @@ The catalog-import skill runs `import-record --fetched` as soon as import-fetch 
 
 **Interfaces:**
 
-Consumes: From Tasks 3 and 4: the `import-record` command lines and propose's record refresh, by the exact names and wording below.
+Consumes: From Tasks 13 and 14 and increment 01: the `import-record` command lines and propose's record refresh, by the exact names and wording below.
 
 Produces no code: the skill's text is the interface, and the tests pin each sentence.
 
@@ -34,14 +34,15 @@ const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 /** The catalog-import skill, as every agent folder holds it; skills.test.mjs checks the copies agree. */
 const TEXT = readFileSync(`${ROOT}.claude/skills/catalog-import/SKILL.md`, "utf8");
 
-test("B1: after fetching a code extract the skill writes the group's ExtractRecord with import-record", () => {
+test("B1, B23: after fetching a code extract the skill writes the group's ExtractRecord with import-record, and a maintainer may edit it by hand", () => {
   assert.match(TEXT, /If it reports a code extract, run `node scripts\/catalog\.mjs import-record --fetched <the fetched folder>`\./);
-  assert.match(TEXT, /Never edit a file in `catalog\/evidence\/` by hand\./);
+  assert.match(TEXT, /the maintainer may also write or correct one by hand, and validation warns about anything in it the toolkit cannot use\./);
+  assert.doesNotMatch(TEXT, /Never edit a file in `catalog\/evidence\/`/);
 });
 
-test("B7: a fact the maintainer rejects is recorded as a FactReview with their reason, never on their behalf", () => {
-  assert.match(TEXT, /ask them why, in their own words, and run `node scripts\/catalog\.mjs import-record --repository <repository as import-fetch printed it> --review <fact id> --reason "<their words>" --reviewer <their GitHub login>`/);
-  assert.match(TEXT, /never record one on their behalf/);
+test("B7: facts the maintainer rejects are recorded as FactReviews, several or all awaiting at once, a reason optional, never on their behalf", () => {
+  assert.match(TEXT, /run `node scripts\/catalog\.mjs import-record --repository <repository as import-fetch printed it> --review <the fact ids, separated by commas>`, or `--review awaiting` for every fact that awaits review, adding `--reason "<their words>"` when they give a reason\./);
+  assert.match(TEXT, /Record a review only when the maintainer asks for it; never record one on their behalf\./);
 });
 
 test("B19: no count of repositories and no nudge state is shown when asking for a strength", () => {
@@ -49,7 +50,8 @@ test("B19: no count of repositories and no nudge state is shown when asking for 
   assert.doesNotMatch(TEXT, /citedBySourceRepositories/);
 });
 
-test("B1, B2: a refreshed record with no draft can still be proposed alone, and an abandoned import restores it", () => {
+test("B1, B2: a refreshed record with no draft can still be proposed alone, propose can leave it as it is, and an abandoned import restores it", () => {
+  assert.match(TEXT, /add `--no-record` if the maintainer wants that record left as it is\./);
   assert.match(TEXT, /offer to propose the record alone: run `node scripts\/catalog\.mjs propose --branch catalog\/record-<short name> --route RepositoryImport/);
   assert.match(TEXT, /the group's `ExtractRecord` included\./);
 });
@@ -78,7 +80,7 @@ test("B1, B2: a refreshed record with no draft can still be proposed alone, and 
    - Read only the folder `import-fetch` names, and only the paths it lists. Follow no link out of it: not to another repository, a website or a Confluence page. Never contact Confluence, and never ask for a Confluence credential.
    - Never invent the strength or the `GuidanceDomain`, or any other required item the repository does not give. Ask for it.
    - What a repository's code extract says is evidence of practice, never a mandate. Never propose, suggest or default a strength from an `ExtractedFact`, never say how many repositories use something as a reason for a strength, and never quote an `ExtractPage` as a mandate.
-   - Never edit a file in `catalog/evidence/` by hand. Each is the `ExtractRecord` of one group repository, written by import-record. Never tell the maintainer how many source repositories cite something, which facts await review or how old an extract is when you ask for a strength: that is the catalog's nudge to review evidence, never a reason for a strength.
+   - Each file in `catalog/evidence/` is the `ExtractRecord` of one group repository. import-record writes it and keeps every review in it; the maintainer may also write or correct one by hand, and validation warns about anything in it the toolkit cannot use. Never tell the maintainer how many source repositories cite something, which facts await review or how old an extract is when you ask for a strength: that is the catalog's nudge to review evidence, never a reason for a strength.
    - Never type a fact's citation by hand. Get every citation of an `ExtractedFact` from import-cite and paste it as it prints it.
    - Never draft a duplicate of an entry the catalog holds. Refer to that entry by its id.
    - Never overwrite an entry's text, hand edits included, unless the maintainer chooses the change.
@@ -102,7 +104,7 @@ test("B1, B2: a refreshed record with no draft can still be proposed alone, and 
       - If it reports that the repository does not exist or cannot be read, that the revision does not exist, or that none of the named paths exists, tell the maintainer which it is and why, and stop. Draft nothing and push nothing.
       - If it reports some paths missing, tell the maintainer each one, and carry on with the others.
       - If it reports a code extract, it names the `SourceRepository`, the commit and each `ExtractPage` with its topic and the facts on it in force. Tell the maintainer that the extract is evidence of practice: what the repository contained, not what anyone should use. If it lists part of the extract as content it cannot read, tell the maintainer, and draw on nothing from that part.
-      - If it reports a code extract, run `node scripts/catalog.mjs import-record --fetched <the fetched folder>`. It writes the group's `ExtractRecord` in `catalog/evidence/`, keeping each `FactReview` of a fact still in force, so the catalog can show which facts await review without reading the group.
+      - If it reports a code extract, run `node scripts/catalog.mjs import-record --fetched <the fetched folder>`. It writes the group's `ExtractRecord` in `catalog/evidence/`, keeping every `FactReview`, so the catalog can show which facts await review without reading the group.
    3. Search `catalog/patterns/` and `catalog/technologies/` for entries whose `sources` cite this repository. For each one, follow "Re-import" below. Then follow "First import" for anything the maintainer asked for that those entries do not cover.
 
    ### First import
@@ -126,7 +128,7 @@ test("B1, B2: a refreshed record with no draft can still be proposed alone, and 
    4. Read what the maintainer asked you to take, in the paths `import-fetch` listed. If you find no architecture or tooling information there, tell the maintainer so, follow "Finish", and stop.
       - On an `ExtractPage`, draw only on facts in force. Name each superseded fact you skip, with its replacement when it has one.
       - When a topic's page records a knowledge gap, tell the maintainer that no answer was found there and what was examined, and draft nothing from that topic.
-      - When the maintainer decides that a fact in force supports no entry, ask them why, in their own words, and run `node scripts/catalog.mjs import-record --repository <repository as import-fetch printed it> --review <fact id> --reason "<their words>" --reviewer <their GitHub login>`. It records a `FactReview`, so the catalog stops asking for a review of that fact. Offer this only for a fact the maintainer has looked at; never record one on their behalf.
+      - When the maintainer decides that one or more facts support no entry, run `node scripts/catalog.mjs import-record --repository <repository as import-fetch printed it> --review <the fact ids, separated by commas>`, or `--review awaiting` for every fact that awaits review, adding `--reason "<their words>"` when they give a reason. It records a `FactReview` of each fact, naming them by their Git user name unless they want `--reviewer <name>`, so the catalog stops asking for a review of those facts. Record a review only when the maintainer asks for it; never record one on their behalf. You may suggest wording for a reason, and use it only if they accept it.
    5. Propose how to split what you found into drafts, one entry for each pattern or technology. Ask the maintainer to confirm or change the split, then take each draft in turn.
    6. For each draft, run `node scripts/catalog.mjs similar --text "<what the draft says>"`, and list `catalog/patterns/` and `catalog/technologies/`, because entries merged since the index was published are not in it. If `similar` marks a likely duplicate, or the catalog already holds the pattern or technology, draft no duplicate: refer to that entry by its id, list what the repository says that the entry does not, and offer to add the repository as a further source of that entry. Draft a change to that entry only if the maintainer accepts the offer or asks for a change, and then show each difference between the entry's current text and the change, and change only what they choose.
    7. For a new entry, propose the kind, an id and a title, and ask for the strength and the `GuidanceDomain`, offering the domains listed in `catalog/domains/README.md`. For a draft drawn from facts, list first the domains whose concerns include the facts' topic (the topics `system` and `domain` match none), and offer no strength: ask for it with no default and no suggestion. Propose `Required` only when the maintainer, or the repository you cite, states that the choice is mandatory; write that statement, word for word, in a file and pass it to `propose` with `--mandate-file <file>`, so the pull request quotes it. When the maintainer chooses `Required` for a draft drawn only from facts, ask them for the mandate statement in their own words or from a source that is not an `ExtractPage`. Ask for any other required item the repository does not give. Run `node scripts/catalog.mjs new --kind pattern --id <id> --title "<title>"`, or `--kind technology`, and structure what the repository says into the sections, as the catalog-author skill describes. For a `Required`, `Preferred` or `Permitted` entry, propose "Agent considerations" for the maintainer to confirm or change.
@@ -159,7 +161,7 @@ test("B1, B2: a refreshed record with no draft can still be proposed alone, and 
    14. List what each draft could not draw on. For each draft, from a first import or a re-import, note each file `import-fetch` listed as content it cannot read that the draft's subject needs, such as a diagram or an attachment of the page it drew on, and leave out of the draft anything that depends on that content. Write the lists to `<the fetched folder>/.git/unreadable.json` as one object: its keys are the drafts' entry ids, and each value is a list of `{"path": "<path>", "reason": "<what it is>"}` items, with each path and reason as `import-fetch` printed them. Leave out a draft with nothing to list.
    15. Run `node scripts/catalog.mjs build` to bring the generated text into step, then `node scripts/catalog.mjs validate --base origin/main`, which also checks the drafts against the approved catalog. Fix each finding, asking the maintainer whenever the fix needs a decision. Show the maintainer each draft in full, with its citations and the content it could not read, and ask them to accept it, change it, or abandon it.
    16. Before proposing, tell the maintainer that once merged, anyone with read access to the catalog's repository can read these entries, while the repository's owner team decides who may read its content. Ask them to confirm, in their own words, that the owner team allows what was taken to be read by the catalog's readers. Write their words, as they gave them, to `<the fetched folder>/.git/owner-team-confirmation.txt`. If they cannot confirm, say that the reviewer will see that no confirmation is recorded, and ask whether to propose anyway or abandon.
-   17. When they accept, run `node scripts/catalog.mjs propose --branch catalog/import-<short name> --route RepositoryImport --confirmation-file <the fetched folder>/.git/owner-team-confirmation.txt --unreadable-file <the fetched folder>/.git/unreadable.json --fetched <the fetched folder>`, leaving out `--confirmation-file` only when they could not confirm, and `--unreadable-file` when no draft has anything to list. `--fetched` lets the description show, for each cited fact, whether someone who knows the system confirmed it, and refreshes the group's `ExtractRecord` on the branch. It creates the branch, brings the generated text into step, runs the validation rules, and only when they pass commits, pushes and opens the pull request, with the citations, the content the import could not read against each draft, the publication statement and the confirmation for the reviewer. If it reports findings, nothing was pushed: fix them with the maintainer and run the same command again. Give the maintainer the pull request's address, and tell them a reviewer approves it before it is merged.
+   17. When they accept, run `node scripts/catalog.mjs propose --branch catalog/import-<short name> --route RepositoryImport --confirmation-file <the fetched folder>/.git/owner-team-confirmation.txt --unreadable-file <the fetched folder>/.git/unreadable.json --fetched <the fetched folder>`, leaving out `--confirmation-file` only when they could not confirm, and `--unreadable-file` when no draft has anything to list. `--fetched` lets the description show, for each cited fact, whether someone who knows the system confirmed it, and refreshes the group's `ExtractRecord` on the branch; add `--no-record` if the maintainer wants that record left as it is. It creates the branch, brings the generated text into step, runs the validation rules, and only when they pass commits, pushes and opens the pull request, with the citations, the content the import could not read against each draft, the publication statement and the confirmation for the reviewer. If it reports findings, nothing was pushed: fix them with the maintainer and run the same command again. Give the maintainer the pull request's address, and tell them a reviewer approves it before it is merged.
 
    ### Finish
 
@@ -185,7 +187,7 @@ test("B1, B2: a refreshed record with no draft can still be proposed alone, and 
    - Read only the folder `import-fetch` names, and only the paths it lists. Follow no link out of it: not to another repository, a website or a Confluence page. Never contact Confluence, and never ask for a Confluence credential.
    - Never invent the strength or the `GuidanceDomain`, or any other required item the repository does not give. Ask for it.
    - What a repository's code extract says is evidence of practice, never a mandate. Never propose, suggest or default a strength from an `ExtractedFact`, never say how many repositories use something as a reason for a strength, and never quote an `ExtractPage` as a mandate.
-   - Never edit a file in `catalog/evidence/` by hand. Each is the `ExtractRecord` of one group repository, written by import-record. Never tell the maintainer how many source repositories cite something, which facts await review or how old an extract is when you ask for a strength: that is the catalog's nudge to review evidence, never a reason for a strength.
+   - Each file in `catalog/evidence/` is the `ExtractRecord` of one group repository. import-record writes it and keeps every review in it; the maintainer may also write or correct one by hand, and validation warns about anything in it the toolkit cannot use. Never tell the maintainer how many source repositories cite something, which facts await review or how old an extract is when you ask for a strength: that is the catalog's nudge to review evidence, never a reason for a strength.
    - Never type a fact's citation by hand. Get every citation of an `ExtractedFact` from import-cite and paste it as it prints it.
    - Never draft a duplicate of an entry the catalog holds. Refer to that entry by its id.
    - Never overwrite an entry's text, hand edits included, unless the maintainer chooses the change.
@@ -209,7 +211,7 @@ test("B1, B2: a refreshed record with no draft can still be proposed alone, and 
       - If it reports that the repository does not exist or cannot be read, that the revision does not exist, or that none of the named paths exists, tell the maintainer which it is and why, and stop. Draft nothing and push nothing.
       - If it reports some paths missing, tell the maintainer each one, and carry on with the others.
       - If it reports a code extract, it names the `SourceRepository`, the commit and each `ExtractPage` with its topic and the facts on it in force. Tell the maintainer that the extract is evidence of practice: what the repository contained, not what anyone should use. If it lists part of the extract as content it cannot read, tell the maintainer, and draw on nothing from that part.
-      - If it reports a code extract, run `node scripts/catalog.mjs import-record --fetched <the fetched folder>`. It writes the group's `ExtractRecord` in `catalog/evidence/`, keeping each `FactReview` of a fact still in force, so the catalog can show which facts await review without reading the group.
+      - If it reports a code extract, run `node scripts/catalog.mjs import-record --fetched <the fetched folder>`. It writes the group's `ExtractRecord` in `catalog/evidence/`, keeping every `FactReview`, so the catalog can show which facts await review without reading the group.
    3. Search `catalog/patterns/` and `catalog/technologies/` for entries whose `sources` cite this repository. For each one, follow "Re-import" below. Then follow "First import" for anything the maintainer asked for that those entries do not cover.
 
    ### First import
@@ -233,7 +235,7 @@ test("B1, B2: a refreshed record with no draft can still be proposed alone, and 
    4. Read what the maintainer asked you to take, in the paths `import-fetch` listed. If you find no architecture or tooling information there, tell the maintainer so, follow "Finish", and stop.
       - On an `ExtractPage`, draw only on facts in force. Name each superseded fact you skip, with its replacement when it has one.
       - When a topic's page records a knowledge gap, tell the maintainer that no answer was found there and what was examined, and draft nothing from that topic.
-      - When the maintainer decides that a fact in force supports no entry, ask them why, in their own words, and run `node scripts/catalog.mjs import-record --repository <repository as import-fetch printed it> --review <fact id> --reason "<their words>" --reviewer <their GitHub login>`. It records a `FactReview`, so the catalog stops asking for a review of that fact. Offer this only for a fact the maintainer has looked at; never record one on their behalf.
+      - When the maintainer decides that one or more facts support no entry, run `node scripts/catalog.mjs import-record --repository <repository as import-fetch printed it> --review <the fact ids, separated by commas>`, or `--review awaiting` for every fact that awaits review, adding `--reason "<their words>"` when they give a reason. It records a `FactReview` of each fact, naming them by their Git user name unless they want `--reviewer <name>`, so the catalog stops asking for a review of those facts. Record a review only when the maintainer asks for it; never record one on their behalf. You may suggest wording for a reason, and use it only if they accept it.
    5. Propose how to split what you found into drafts, one entry for each pattern or technology. Ask the maintainer to confirm or change the split, then take each draft in turn.
    6. For each draft, run `node scripts/catalog.mjs similar --text "<what the draft says>"`, and list `catalog/patterns/` and `catalog/technologies/`, because entries merged since the index was published are not in it. If `similar` marks a likely duplicate, or the catalog already holds the pattern or technology, draft no duplicate: refer to that entry by its id, list what the repository says that the entry does not, and offer to add the repository as a further source of that entry. Draft a change to that entry only if the maintainer accepts the offer or asks for a change, and then show each difference between the entry's current text and the change, and change only what they choose.
    7. For a new entry, propose the kind, an id and a title, and ask for the strength and the `GuidanceDomain`, offering the domains listed in `catalog/domains/README.md`. For a draft drawn from facts, list first the domains whose concerns include the facts' topic (the topics `system` and `domain` match none), and offer no strength: ask for it with no default and no suggestion. Propose `Required` only when the maintainer, or the repository you cite, states that the choice is mandatory; write that statement, word for word, in a file and pass it to `propose` with `--mandate-file <file>`, so the pull request quotes it. When the maintainer chooses `Required` for a draft drawn only from facts, ask them for the mandate statement in their own words or from a source that is not an `ExtractPage`. Ask for any other required item the repository does not give. Run `node scripts/catalog.mjs new --kind pattern --id <id> --title "<title>"`, or `--kind technology`, and structure what the repository says into the sections, as the catalog-author skill describes. For a `Required`, `Preferred` or `Permitted` entry, propose "Agent considerations" for the maintainer to confirm or change.
@@ -266,7 +268,7 @@ test("B1, B2: a refreshed record with no draft can still be proposed alone, and 
    14. List what each draft could not draw on. For each draft, from a first import or a re-import, note each file `import-fetch` listed as content it cannot read that the draft's subject needs, such as a diagram or an attachment of the page it drew on, and leave out of the draft anything that depends on that content. Write the lists to `<the fetched folder>/.git/unreadable.json` as one object: its keys are the drafts' entry ids, and each value is a list of `{"path": "<path>", "reason": "<what it is>"}` items, with each path and reason as `import-fetch` printed them. Leave out a draft with nothing to list.
    15. Run `node scripts/catalog.mjs build` to bring the generated text into step, then `node scripts/catalog.mjs validate --base origin/main`, which also checks the drafts against the approved catalog. Fix each finding, asking the maintainer whenever the fix needs a decision. Show the maintainer each draft in full, with its citations and the content it could not read, and ask them to accept it, change it, or abandon it.
    16. Before proposing, tell the maintainer that once merged, anyone with read access to the catalog's repository can read these entries, while the repository's owner team decides who may read its content. Ask them to confirm, in their own words, that the owner team allows what was taken to be read by the catalog's readers. Write their words, as they gave them, to `<the fetched folder>/.git/owner-team-confirmation.txt`. If they cannot confirm, say that the reviewer will see that no confirmation is recorded, and ask whether to propose anyway or abandon.
-   17. When they accept, run `node scripts/catalog.mjs propose --branch catalog/import-<short name> --route RepositoryImport --confirmation-file <the fetched folder>/.git/owner-team-confirmation.txt --unreadable-file <the fetched folder>/.git/unreadable.json --fetched <the fetched folder>`, leaving out `--confirmation-file` only when they could not confirm, and `--unreadable-file` when no draft has anything to list. `--fetched` lets the description show, for each cited fact, whether someone who knows the system confirmed it, and refreshes the group's `ExtractRecord` on the branch. It creates the branch, brings the generated text into step, runs the validation rules, and only when they pass commits, pushes and opens the pull request, with the citations, the content the import could not read against each draft, the publication statement and the confirmation for the reviewer. If it reports findings, nothing was pushed: fix them with the maintainer and run the same command again. Give the maintainer the pull request's address, and tell them a reviewer approves it before it is merged.
+   17. When they accept, run `node scripts/catalog.mjs propose --branch catalog/import-<short name> --route RepositoryImport --confirmation-file <the fetched folder>/.git/owner-team-confirmation.txt --unreadable-file <the fetched folder>/.git/unreadable.json --fetched <the fetched folder>`, leaving out `--confirmation-file` only when they could not confirm, and `--unreadable-file` when no draft has anything to list. `--fetched` lets the description show, for each cited fact, whether someone who knows the system confirmed it, and refreshes the group's `ExtractRecord` on the branch; add `--no-record` if the maintainer wants that record left as it is. It creates the branch, brings the generated text into step, runs the validation rules, and only when they pass commits, pushes and opens the pull request, with the citations, the content the import could not read against each draft, the publication statement and the confirmation for the reviewer. If it reports findings, nothing was pushed: fix them with the maintainer and run the same command again. Give the maintainer the pull request's address, and tell them a reviewer approves it before it is merged.
 
    ### Finish
 
@@ -292,7 +294,7 @@ test("B1, B2: a refreshed record with no draft can still be proposed alone, and 
    - Read only the folder `import-fetch` names, and only the paths it lists. Follow no link out of it: not to another repository, a website or a Confluence page. Never contact Confluence, and never ask for a Confluence credential.
    - Never invent the strength or the `GuidanceDomain`, or any other required item the repository does not give. Ask for it.
    - What a repository's code extract says is evidence of practice, never a mandate. Never propose, suggest or default a strength from an `ExtractedFact`, never say how many repositories use something as a reason for a strength, and never quote an `ExtractPage` as a mandate.
-   - Never edit a file in `catalog/evidence/` by hand. Each is the `ExtractRecord` of one group repository, written by import-record. Never tell the maintainer how many source repositories cite something, which facts await review or how old an extract is when you ask for a strength: that is the catalog's nudge to review evidence, never a reason for a strength.
+   - Each file in `catalog/evidence/` is the `ExtractRecord` of one group repository. import-record writes it and keeps every review in it; the maintainer may also write or correct one by hand, and validation warns about anything in it the toolkit cannot use. Never tell the maintainer how many source repositories cite something, which facts await review or how old an extract is when you ask for a strength: that is the catalog's nudge to review evidence, never a reason for a strength.
    - Never type a fact's citation by hand. Get every citation of an `ExtractedFact` from import-cite and paste it as it prints it.
    - Never draft a duplicate of an entry the catalog holds. Refer to that entry by its id.
    - Never overwrite an entry's text, hand edits included, unless the maintainer chooses the change.
@@ -316,7 +318,7 @@ test("B1, B2: a refreshed record with no draft can still be proposed alone, and 
       - If it reports that the repository does not exist or cannot be read, that the revision does not exist, or that none of the named paths exists, tell the maintainer which it is and why, and stop. Draft nothing and push nothing.
       - If it reports some paths missing, tell the maintainer each one, and carry on with the others.
       - If it reports a code extract, it names the `SourceRepository`, the commit and each `ExtractPage` with its topic and the facts on it in force. Tell the maintainer that the extract is evidence of practice: what the repository contained, not what anyone should use. If it lists part of the extract as content it cannot read, tell the maintainer, and draw on nothing from that part.
-      - If it reports a code extract, run `node scripts/catalog.mjs import-record --fetched <the fetched folder>`. It writes the group's `ExtractRecord` in `catalog/evidence/`, keeping each `FactReview` of a fact still in force, so the catalog can show which facts await review without reading the group.
+      - If it reports a code extract, run `node scripts/catalog.mjs import-record --fetched <the fetched folder>`. It writes the group's `ExtractRecord` in `catalog/evidence/`, keeping every `FactReview`, so the catalog can show which facts await review without reading the group.
    3. Search `catalog/patterns/` and `catalog/technologies/` for entries whose `sources` cite this repository. For each one, follow "Re-import" below. Then follow "First import" for anything the maintainer asked for that those entries do not cover.
 
    ### First import
@@ -340,7 +342,7 @@ test("B1, B2: a refreshed record with no draft can still be proposed alone, and 
    4. Read what the maintainer asked you to take, in the paths `import-fetch` listed. If you find no architecture or tooling information there, tell the maintainer so, follow "Finish", and stop.
       - On an `ExtractPage`, draw only on facts in force. Name each superseded fact you skip, with its replacement when it has one.
       - When a topic's page records a knowledge gap, tell the maintainer that no answer was found there and what was examined, and draft nothing from that topic.
-      - When the maintainer decides that a fact in force supports no entry, ask them why, in their own words, and run `node scripts/catalog.mjs import-record --repository <repository as import-fetch printed it> --review <fact id> --reason "<their words>" --reviewer <their GitHub login>`. It records a `FactReview`, so the catalog stops asking for a review of that fact. Offer this only for a fact the maintainer has looked at; never record one on their behalf.
+      - When the maintainer decides that one or more facts support no entry, run `node scripts/catalog.mjs import-record --repository <repository as import-fetch printed it> --review <the fact ids, separated by commas>`, or `--review awaiting` for every fact that awaits review, adding `--reason "<their words>"` when they give a reason. It records a `FactReview` of each fact, naming them by their Git user name unless they want `--reviewer <name>`, so the catalog stops asking for a review of those facts. Record a review only when the maintainer asks for it; never record one on their behalf. You may suggest wording for a reason, and use it only if they accept it.
    5. Propose how to split what you found into drafts, one entry for each pattern or technology. Ask the maintainer to confirm or change the split, then take each draft in turn.
    6. For each draft, run `node scripts/catalog.mjs similar --text "<what the draft says>"`, and list `catalog/patterns/` and `catalog/technologies/`, because entries merged since the index was published are not in it. If `similar` marks a likely duplicate, or the catalog already holds the pattern or technology, draft no duplicate: refer to that entry by its id, list what the repository says that the entry does not, and offer to add the repository as a further source of that entry. Draft a change to that entry only if the maintainer accepts the offer or asks for a change, and then show each difference between the entry's current text and the change, and change only what they choose.
    7. For a new entry, propose the kind, an id and a title, and ask for the strength and the `GuidanceDomain`, offering the domains listed in `catalog/domains/README.md`. For a draft drawn from facts, list first the domains whose concerns include the facts' topic (the topics `system` and `domain` match none), and offer no strength: ask for it with no default and no suggestion. Propose `Required` only when the maintainer, or the repository you cite, states that the choice is mandatory; write that statement, word for word, in a file and pass it to `propose` with `--mandate-file <file>`, so the pull request quotes it. When the maintainer chooses `Required` for a draft drawn only from facts, ask them for the mandate statement in their own words or from a source that is not an `ExtractPage`. Ask for any other required item the repository does not give. Run `node scripts/catalog.mjs new --kind pattern --id <id> --title "<title>"`, or `--kind technology`, and structure what the repository says into the sections, as the catalog-author skill describes. For a `Required`, `Preferred` or `Permitted` entry, propose "Agent considerations" for the maintainer to confirm or change.
@@ -373,7 +375,7 @@ test("B1, B2: a refreshed record with no draft can still be proposed alone, and 
    14. List what each draft could not draw on. For each draft, from a first import or a re-import, note each file `import-fetch` listed as content it cannot read that the draft's subject needs, such as a diagram or an attachment of the page it drew on, and leave out of the draft anything that depends on that content. Write the lists to `<the fetched folder>/.git/unreadable.json` as one object: its keys are the drafts' entry ids, and each value is a list of `{"path": "<path>", "reason": "<what it is>"}` items, with each path and reason as `import-fetch` printed them. Leave out a draft with nothing to list.
    15. Run `node scripts/catalog.mjs build` to bring the generated text into step, then `node scripts/catalog.mjs validate --base origin/main`, which also checks the drafts against the approved catalog. Fix each finding, asking the maintainer whenever the fix needs a decision. Show the maintainer each draft in full, with its citations and the content it could not read, and ask them to accept it, change it, or abandon it.
    16. Before proposing, tell the maintainer that once merged, anyone with read access to the catalog's repository can read these entries, while the repository's owner team decides who may read its content. Ask them to confirm, in their own words, that the owner team allows what was taken to be read by the catalog's readers. Write their words, as they gave them, to `<the fetched folder>/.git/owner-team-confirmation.txt`. If they cannot confirm, say that the reviewer will see that no confirmation is recorded, and ask whether to propose anyway or abandon.
-   17. When they accept, run `node scripts/catalog.mjs propose --branch catalog/import-<short name> --route RepositoryImport --confirmation-file <the fetched folder>/.git/owner-team-confirmation.txt --unreadable-file <the fetched folder>/.git/unreadable.json --fetched <the fetched folder>`, leaving out `--confirmation-file` only when they could not confirm, and `--unreadable-file` when no draft has anything to list. `--fetched` lets the description show, for each cited fact, whether someone who knows the system confirmed it, and refreshes the group's `ExtractRecord` on the branch. It creates the branch, brings the generated text into step, runs the validation rules, and only when they pass commits, pushes and opens the pull request, with the citations, the content the import could not read against each draft, the publication statement and the confirmation for the reviewer. If it reports findings, nothing was pushed: fix them with the maintainer and run the same command again. Give the maintainer the pull request's address, and tell them a reviewer approves it before it is merged.
+   17. When they accept, run `node scripts/catalog.mjs propose --branch catalog/import-<short name> --route RepositoryImport --confirmation-file <the fetched folder>/.git/owner-team-confirmation.txt --unreadable-file <the fetched folder>/.git/unreadable.json --fetched <the fetched folder>`, leaving out `--confirmation-file` only when they could not confirm, and `--unreadable-file` when no draft has anything to list. `--fetched` lets the description show, for each cited fact, whether someone who knows the system confirmed it, and refreshes the group's `ExtractRecord` on the branch; add `--no-record` if the maintainer wants that record left as it is. It creates the branch, brings the generated text into step, runs the validation rules, and only when they pass commits, pushes and opens the pull request, with the citations, the content the import could not read against each draft, the publication statement and the confirmation for the reviewer. If it reports findings, nothing was pushed: fix them with the maintainer and run the same command again. Give the maintainer the pull request's address, and tell them a reviewer approves it before it is merged.
 
    ### Finish
 
@@ -396,7 +398,7 @@ test("B1, B2: a refreshed record with no draft can still be proposed alone, and 
    git push
    ```
 
-### Task 11: Add an extract record to the SampleCatalog
+### Task 16: Add an extract record to the SampleCatalog
 
 The `SampleCatalog` fixture gains `evidence/sample-org-booking-knowledge.yml`, the `ExtractRecord` of the invented group its managed PostgreSQL entry cites, with one fact awaiting review (F1), the cited fact (F2) and one `FactReview` (F3), so the template's own pull requests show the nudge (B21). `npm run seed` copies it into `catalog/evidence/`. init-catalog removes the whole `catalog/evidence/` folder with the rest of the sample; the count of removed files it prints is unchanged, because it counts entries and domains (Q4).
 
@@ -411,7 +413,7 @@ The `SampleCatalog` fixture gains `evidence/sample-org-booking-knowledge.yml`, t
 
 **Interfaces:**
 
-Consumes: From Tasks 1 to 5: the record layout `renderRecord` writes, `readableRecords`, `awaitingReview`, the two rules and `EVIDENCE_FOLDER`.
+Consumes: From increments 01 to 03 and Task 10: the record layout `renderRecord` writes, `usableRecords`, `awaitingReview`, the two rules and `EVIDENCE_FOLDER`.
 
 Produces (keep every doc comment in the implementation):
 
@@ -439,7 +441,7 @@ export async function initCatalog(argv, options = {}) { … }
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { awaitingReview, readableRecords } from "./catalog/evidence.mjs";
+import { awaitingReview, usableRecords } from "./catalog/evidence.mjs";
 import { evidenceReviewRule } from "./catalog/rules/evidence-review.mjs";
 import { extractRecordsRule } from "./catalog/rules/extract-records.mjs";
 import { catalogFrom } from "./catalog/test-support.mjs";
@@ -450,14 +452,14 @@ const RECORD = "catalog/evidence/sample-org-booking-knowledge.yml";
 test("B21: the SampleCatalog holds one ExtractRecord, for the invented group its entry cites", () => {
   const files = sampleFiles();
   assert.deepEqual(Object.keys(files).filter((path) => path.startsWith("catalog/evidence/")), [RECORD]);
-  const [record] = readableRecords(catalogFrom(files));
+  const [record] = usableRecords(catalogFrom(files));
   assert.equal(record.data.repository, "sample-org/booking-knowledge");
   assert.match(record.data.source.repository, /\/sample-org\//);
 });
 
 test("B21: the record has at least one fact awaiting review and one FactReview, and its shape is valid", () => {
   const catalog = catalogFrom(sampleFiles());
-  const [record] = readableRecords(catalog);
+  const [record] = usableRecords(catalog);
   assert.ok(awaitingReview(record, catalog.entries).length >= 1);
   assert.equal(record.data.reviews.length, 1);
   assert.deepEqual(extractRecordsRule.check({ head: catalog }), []);
@@ -513,7 +515,7 @@ test("B21: so the template's own pull requests show the nudge, as a warning and 
 - [ ] **Step 4: Write `sample-org-booking-knowledge.yml`** **File:** `test/fixtures/sample-catalog/evidence/sample-org-booking-knowledge.yml`
 
 ```yaml
-# ExtractRecord (ADR 0015): what this GroupRepository's extract held when it was last fetched. Written by node scripts/catalog.mjs import-record; run it again rather than editing this file.
+# ExtractRecord (ADR 0015): what this GroupRepository's extract held when it was last fetched. Written by node scripts/catalog.mjs import-record, which keeps every review on a refresh; it may also be edited by hand.
 schemaVersion: 1
 repository: "sample-org/booking-knowledge"
 revision: "5e1a9c3d7b2f4e6a8c0d1b3f5a7e9c2d4b6f8a01"
@@ -689,7 +691,7 @@ reviews:
 
 - [ ] **Step 7: Seed the record into the catalog**
 
-   Run `npm run seed`. Expected: it prints `Seeded the SampleCatalog: 1 file(s) written`, and `git status --short` shows `catalog/evidence/sample-org-booking-knowledge.yml` added, byte-identical to the fixture. Do not edit that file by hand.
+   Run `npm run seed`. Expected: it prints `Seeded the SampleCatalog: 1 file(s) written`, and `git status --short` shows `catalog/evidence/sample-org-booking-knowledge.yml` added, byte-identical to the fixture. Let the command write this copy rather than writing it yourself.
 
 - [ ] **Step 8: Run the tests and see them pass**
 
@@ -709,13 +711,13 @@ reviews:
 
 ## Increment handoff
 
-When Task 11 is pushed, run `npm run acceptance`. Compare any failure with the same command on a clean `origin/main` checkout, as the overview says: a test that fails there too is the environment's, and any other failure is this increment's to fix. Check that CI is green on the pushed commit. Then post the handoff on feature #60:
+When Task 16 is pushed, run `npm run acceptance`. Compare any failure with the same command on a clean `origin/main` checkout, as the overview says: a test that fails there too is the environment's, and any other failure is this increment's to fix. Check that CI is green on the pushed commit. Then post the handoff on feature #60:
 
 ```bash
 cat > .git/handoff.md <<'END'
-Increment 04 (the skill and the sample) is built: B19, B21. Next: increment 05, evidence through a division (Tasks 12-13), once confluence-ontology-import#112's architecture confirms the division section's shape.
+Increment 05 (the skill and the sample) is built: B19, B21. Next: increment 06, evidence through a division (Tasks 17-18).
 END
 node scripts/feature.mjs handoff --feature 60 --body-file .git/handoff.md
 ```
 
-Then stop. The next session starts at [05](05-division.md).
+Then stop. The next session starts at [06](06-division.md).
