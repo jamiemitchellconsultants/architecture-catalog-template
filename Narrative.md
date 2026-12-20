@@ -47,6 +47,7 @@ This document records what was asked, what was decided, why, and what followed.
 | [37](#entry-build-division-evidence-review-and-rollup-60) | 2026-12-20 | Build: division evidence review and rollup (#60) | product | Ship the `ExtractRecord` files written by import-record and refreshed by propose, the `extract-records` and `evidence-review` rules, the reviewer notice's evidence line, `citedBySourceRepositories` in the index at format 1.3.0 with the… |
 | [38](#entry-build-division-evidence-review-increment-02-review-nudge-60) | 2026-12-20 | Build: division evidence review, increment 02 review nudge (#60) | product | Report evidence awaiting review as warnings only, through a new `evidence-review` rule and one line in the reviewer notice, from the counting logic in `scripts/catalog/evidence.mjs`, as ADR 0015 and plan #64 set out. |
 | [39](#entry-build-division-evidence-review-increment-03-source-repository-rollup-60) | 2026-12-20 | Build: division evidence review, increment 03 source repository rollup (#60) | product | Carry the count as the optional integer `citedBySourceRepositories` on each entry record with fact citations, at index format 1.3.0, and open the evidence block with the same count, both from one `rollup` function, as ADR 0016 and plan… |
+| [40](#entry-docs-feature-amend-division-evidence-review-to-enable-not-restrict-60) | 2026-12-20 | docs(feature): amend division evidence review to enable, not restrict (#60) | product | Nothing about division evidence can fail a check. Record problems are warnings, and a record the toolkit cannot use is counted as unrecorded, which keeps every output deterministic. |
 
 ---
 
@@ -1174,3 +1175,23 @@ Carry the count as the optional integer `citedBySourceRepositories` on each entr
 ## Consequences
 
 Readers of the index and of entry pages see how widely an entry's evidence spreads, and search, strengths and the snapshot are untouched. Index readers get the field additively at 1.3.0. Refreshing a record can now change the generated text of the entries citing it; build brings it into step and the generated-text check catches a record committed without it. A later need for the count in the snapshot would be a contract change.
+
+---
+
+<a id="entry-docs-feature-amend-division-evidence-review-to-enable-not-restrict-60"></a>
+
+## Entry 40 — 2026-12-20 — docs(feature): amend division evidence review to enable, not restrict (#60)
+
+*Kind: product. Status: accepted.*
+
+## Context
+
+Jamie reviewed the decisions made so far for the division evidence review with one principle: the catalog's maintainers are highly skilled, technical, trusted users, and the tools should enable them with support rather than impose narrow restrictions. A hard block stays only where data integrity, consent or security needs it. Several of the feature's own design calls failed that test: a malformed record failed validation, records could not be hand-edited, the old-extract age and the listed-id count were fixed, repository names had to match in case, a review needed a reason and was dropped on supersession, and propose always refreshed the record. confluence-ontology-import ADR 0018 had also fixed the group's division section as `divisionEvidence`.
+
+## Decision
+
+Nothing about division evidence can fail a check. Record problems are warnings, and a record the toolkit cannot use is counted as unrecorded, which keeps every output deterministic. The old-extract age and the listed-id count become catalog settings with the old values as defaults. Reviews need no reason, can cover many facts at once and survive a refresh. Repository names compare without case. Records may be written by hand, and propose can skip the record. B9 reads `divisionEvidence`. Five restrictions are kept, each for integrity, consent or security, as listed in the change summary.
+
+## Consequences
+
+Maintainers can shape the nudge to their catalog and correct records directly, and no evidence problem ever blocks a pull request; a broken record shows up as warnings and stops influencing counts until fixed. The plan needs an amendment and the merged increments 01 to 03 change in a new build increment: the extract-records rule moves to warnings, import-record and propose gain options, and the rollup lowercases names. The trade-off is that a hand-written mistake is caught only as a warning, which reviewers see in the notice.
