@@ -6,7 +6,8 @@
 
 import { finding, describeValue } from "../findings.mjs";
 import { SUPERSEDING_CAUSES, TOPICS } from "../extract.mjs";
-import { FACT_ID, FULL_COMMIT, isReadableRecord, PINNED_FIELDS, RECORD_FACT_FIELDS, RECORD_FIELDS, RECORD_VERSION, recordKey, REVIEW_FIELDS, SUPERSEDED_FIELDS } from "../evidence.mjs";
+import { FILES } from "../paths.mjs";
+import { evidenceSettings, FACT_ID, FULL_COMMIT, isReadableRecord, PINNED_FIELDS, RECORD_FACT_FIELDS, RECORD_FIELDS, RECORD_VERSION, recordKey, REVIEW_FIELDS, SUPERSEDED_FIELDS } from "../evidence.mjs";
 
 const RULE = "extract-records";
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -132,7 +133,7 @@ function sharedRepositories(records) {
   });
 }
 
-/** B11, B23: an ExtractRecord has the shape of ADR 0015, and every problem is a warning. */
+/** B11, B22, B23: an ExtractRecord has the shape of ADR 0015, the evidence settings are usable, and every problem is a warning. */
 export const extractRecordsRule = {
   id: RULE,
   /**
@@ -144,6 +145,7 @@ export const extractRecordsRule = {
     const unreadable = records
       .filter((record) => record.data === null)
       .map((record) => finding(RULE, record.path, "file", `${record.problem ?? "not readable"}, ${LEFT_OUT}`, "warning"));
-    return [...unreadable, ...records.filter((record) => record.data !== null).flatMap(checkRecord), ...sharedRepositories(records)];
+    const settings = evidenceSettings(head.settings).problems.map(({ item, message }) => finding(RULE, FILES.settings, item, message, "warning"));
+    return [...unreadable, ...records.filter((record) => record.data !== null).flatMap(checkRecord), ...sharedRepositories(records), ...settings];
   },
 };

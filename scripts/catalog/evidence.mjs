@@ -4,6 +4,7 @@
 // a maintainer last fetched it. Everything here is pure: no file, network or clock access, except
 // that the caller passes the time in.
 
+import { describeValue } from "./findings.mjs";
 import { daysSince } from "./rules/stale-authority.mjs";
 
 /** The record schemaVersion this toolkit writes and reads. */
@@ -120,11 +121,45 @@ export function renderRecord(record) {
   ].join("\n");
 }
 
-/** How many days after the extract last changed a record counts as old (B5). */
+/** The default of evidence.oldAfterDays: how many days after the extract last changed a record counts as old (B5, B22). */
 export const OLD_AFTER_DAYS = 90;
 
-/** How many fact ids an awaiting-review warning lists before it says how many more there are (B3). */
+/** The default of evidence.listedFactIds: how many fact ids an awaiting-review warning lists before it says how many more there are (B3, B22). */
 export const AWAITING_LISTED = 10;
+
+/** The settings the evidence section of catalog/catalog.yml holds (B22). */
+export const EVIDENCE_SETTINGS = Object.freeze(["oldAfterDays", "listedFactIds"]);
+
+/**
+ * Reads the evidence section of catalog/catalog.yml (B22). Each setting is a whole number of 0 or
+ * more; a value that is not falls back to its default with a problem the record shape rule reports
+ * as a warning, so a setting can never fail a check.
+ * @param {Record<string, any>|null|undefined} settings  catalog/catalog.yml, as the catalog loaded it.
+ * @returns {{oldAfterDays: number, listedFactIds: number, problems: {item: string, message: string}[]}}
+ *   oldAfterDays 0 turns the old-extract warning off; listedFactIds 0 lists every id.
+ */
+export function evidenceSettings(settings) {
+  const section = settings?.evidence;
+  const result = { oldAfterDays: OLD_AFTER_DAYS, listedFactIds: AWAITING_LISTED, problems: [] };
+  if (section === undefined || section === null) return result;
+  if (typeof section !== "object" || Array.isArray(section)) {
+    result.problems.push({ item: "evidence", message: `expected ${EVIDENCE_SETTINGS.join(" and ")}; found ${describeValue(section)}, so the defaults are used` });
+    return result;
+  }
+  const read = (name, unit, fallback) => {
+    if (!Object.hasOwn(section, name)) return fallback;
+    const value = section[name];
+    if (Number.isInteger(value) && value >= 0) return value;
+    result.problems.push({ item: `evidence.${name}`, message: `expected a whole number of ${unit}, 0 or more; found ${describeValue(value)}, so the default of ${fallback} is used` });
+    return fallback;
+  };
+  result.oldAfterDays = read("oldAfterDays", "days", OLD_AFTER_DAYS);
+  result.listedFactIds = read("listedFactIds", "ids", AWAITING_LISTED);
+  for (const name of Object.keys(section)) {
+    if (!EVIDENCE_SETTINGS.includes(name)) result.problems.push({ item: `evidence.${name}`, message: `evidence holds only ${EVIDENCE_SETTINGS.join(" and ")}, so this setting is ignored` });
+  }
+  return result;
+}
 
 /**
  * @param {import("./types.mjs").RecordFile} record
@@ -217,12 +252,14 @@ export function awaitingReview(record, entries) {
 /**
  * @param {import("./types.mjs").RecordFile} record
  * @param {Date} now
+ * @param {number} [oldAfterDays]  From evidenceSettings; 0 means no extract is ever old (B22).
  * @returns {number|null} How many days ago the extract last changed, when that is more than
- *   OLD_AFTER_DAYS; null otherwise, or when the date is not a real one (B5).
+ *   oldAfterDays; null otherwise, or when the date is not a real one (B5).
  */
-export function oldAge(record, now) {
+export function oldAge(record, now, oldAfterDays = OLD_AFTER_DAYS) {
+  if (oldAfterDays === 0) return null;
   const days = daysSince(record.data.exportedOn, now);
-  return days !== null && days > OLD_AFTER_DAYS ? days : null;
+  return days !== null && days > oldAfterDays ? days : null;
 }
 
 /**
@@ -240,8 +277,9 @@ export function oldAge(record, now) {
 export function evidenceSummary(catalog, now) {
   const records = usableRecords(catalog);
   const entries = catalog.entries ?? [];
+  const { oldAfterDays } = evidenceSettings(catalog.settings);
   const awaiting = records.map((record) => ({ record, facts: awaitingReview(record, entries) })).filter((item) => item.facts.length > 0);
-  const old = records.map((record) => ({ record, days: oldAge(record, now) })).filter((item) => item.days !== null);
+  const old = records.map((record) => ({ record, days: oldAge(record, now, oldAfterDays) })).filter((item) => item.days !== null);
   const superseded = [];
   const unrecorded = new Set();
   for (const entry of entries) {

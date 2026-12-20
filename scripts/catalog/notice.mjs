@@ -14,7 +14,7 @@ import { isPositive, POSITIVE_STRENGTHS, strengthList } from "./model.mjs";
 const POSITIVE = strengthList(POSITIVE_STRENGTHS);
 import { PUBLICATION_STATEMENT, recordsConfirmation } from "./pr-description.mjs";
 import { isRepositoryCitation } from "./rules/citations.mjs";
-import { evidenceSummary, OLD_AFTER_DAYS } from "./evidence.mjs";
+import { evidenceSettings, evidenceSummary } from "./evidence.mjs";
 
 /** The hidden line that marks the reviewer notice comment. */
 export const NOTICE_MARKER = "<!-- catalog-reviewer-notice -->";
@@ -40,12 +40,14 @@ function counted(count, one, many) {
  */
 export function evidenceLine(head, now) {
   const { awaiting, superseded, old, unrecorded } = evidenceSummary(head, now);
+  const { oldAfterDays } = evidenceSettings(head.settings);
   const facts = awaiting.reduce((sum, item) => sum + item.facts.length, 0);
   if (facts + superseded.length + old.length + unrecorded.length === 0) return null;
   const parts = [
     counted(facts, "fact awaiting review", "facts awaiting review"),
     counted(superseded.length, "citation of a superseded fact", "citations of superseded facts"),
-    counted(old.length, `group repository whose extract last changed more than ${OLD_AFTER_DAYS} days ago`, `group repositories whose extract last changed more than ${OLD_AFTER_DAYS} days ago`),
+    // With evidence.oldAfterDays 0 no extract is ever old, so the count is left out (B22).
+    ...(oldAfterDays === 0 ? [] : [counted(old.length, `group repository whose extract last changed more than ${oldAfterDays} days ago`, `group repositories whose extract last changed more than ${oldAfterDays} days ago`)]),
     counted(unrecorded.length, "cited group repository with no extract record", "cited group repositories with no extract record"),
   ];
   return `**Evidence awaiting review.** ${parts.join(", ")}. The catalog-check warnings name each one, and recording a group with import-record lets the catalog nudge about it. None of this blocks the merge.`;

@@ -65,8 +65,8 @@
  * @property {DomainFile[]} domains  Every domain, sorted by path.
  * @property {RecordFile[]} extractRecords  Every ExtractRecord file, sorted by path (ADR 0015).
  * @property {{dimensions: Record<string, {description?: string, values: string[]}>}|null} vocabulary
- * @property {{name?: string, contactRoute?: string, import?: {unreadableMarkers?: string[]}}} settings
- *   catalog/catalog.yml; import.unreadableMarkers is optional (B58).
+ * @property {{name?: string, contactRoute?: string, import?: {unreadableMarkers?: string[]}, evidence?: {oldAfterDays?: number, listedFactIds?: number}}} settings
+ *   catalog/catalog.yml; import.unreadableMarkers (B58) and the evidence section (B22) are optional.
  * @property {Record<string, any>|null} search
  * @property {string[]} files        Every path under catalog/, sorted.
  * @property {Finding[]} problems    Files that could not be read or are out of place.

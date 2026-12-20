@@ -89,7 +89,7 @@ test("B4: an entry citing a fact its record shows superseded gets one warning na
 test("B5: an extract that last changed more than 90 days ago gives one warning for the group, with the date and the age", () => {
   const head = catalog({ ...RECORD, exportedOn: "2026-09-01" }, { "catalog/technologies/all.md": entry("all", ["F1", "F3", "F5"].map((f) => cites(f))) });
   assert.deepEqual(nudgeFindings(head, NOW).map(({ item, message }) => ({ item, message })), [
-    { item: "exportedOn", message: `the extract of ${GROUP} last changed on 2026-09-01, 110 days ago, more than ${OLD_AFTER_DAYS}. Its owner team can re-run the export, and a maintainer can then fetch the group and run import-record again` },
+    { item: "exportedOn", message: `the extract of ${GROUP} last changed on 2026-09-01, 110 days ago, more than ${OLD_AFTER_DAYS}. Its owner team can re-run the export, and a maintainer can then fetch the group and run import-record again; evidence.oldAfterDays in catalog/catalog.yml sets this age, and 0 turns this warning off` },
   ]);
   assert.deepEqual(nudgeFindings(catalog({ ...RECORD, exportedOn: "2026-09-21" }, { "catalog/technologies/all.md": entry("all", ["F1", "F3", "F5"].map((f) => cites(f))) }), NOW), []);
 });
