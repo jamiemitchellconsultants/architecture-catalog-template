@@ -4,7 +4,7 @@ import { citedByLine, EVIDENCE, generatedFiles, renderEvidence } from "./generat
 import { buildIndex } from "./index-builder.mjs";
 import { readGeneratedBlock } from "./markdown.mjs";
 import { entryMap, loadCatalog } from "./model.mjs";
-import { readableRecords } from "./evidence.mjs";
+import { usableRecords } from "./evidence.mjs";
 import { recordPath } from "./paths.mjs";
 import { workingTreeSource } from "./sources.mjs";
 import { entryMarkdown, minimalCatalogFiles, POSITIVE_SECTIONS, tempDir, writeFiles } from "./test-support.mjs";
@@ -87,7 +87,7 @@ test("B17: the block's count is the count the entry's index record carries", asy
   const index = await buildIndex({ catalog: built.catalog, revision: "0123456789abcdef0123456789abcdef01234567", repository: "example-org/architecture-catalog", generatedAt: "2026-12-20T10:00:00.000Z" });
   const count = index.records.find((item) => item.id === "fare-cache").citedBySourceRepositories;
   assert.equal(blockLines(built)[2], citedByLine(count));
-  assert.equal(renderEvidence(entryMap(built.catalog).get("fare-cache"), readableRecords(built.catalog)).split("\n")[2], citedByLine(count));
+  assert.equal(renderEvidence(entryMap(built.catalog).get("fare-cache"), usableRecords(built.catalog)).split("\n")[2], citedByLine(count));
 });
 
 test("B16: an entry that cites no ExtractedFact still gets no evidence block", () => {

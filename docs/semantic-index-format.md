@@ -72,7 +72,7 @@ A record whose `type` is `entry` describes one `ArchitecturePattern` or `Technol
 | `includedBy` | list of ids | Derived: the patterns that include this entry. |
 | `alternatives` | list | Derived: the entries recorded as alternatives to this one, each with its `id` and `strength`. |
 | `sources` | list | Every `SourceCitation` the entry gives, as described below. |
-| `citedBySourceRepositories` | number | From 1.3.0, and only on an entry that cites an `ExtractedFact`. How many distinct `sourceRepository` values its fact citations name, compared exactly as written, leaving out each citation of a fact that the catalog's `ExtractRecord` for its group shows superseded. It can be 0. It counts source repositories, not systems, and it is evidence of practice: it never sets, suggests or orders the entry's strength. The `CatalogSnapshot` does not carry it. |
+| `citedBySourceRepositories` | number | From 1.3.0, and only on an entry that cites an `ExtractedFact`. How many distinct `sourceRepository` values its fact citations name, compared without regard to case, leaving out each citation of a fact that the catalog's `ExtractRecord` for its group shows superseded. It can be 0. It counts source repositories, not systems, and it is evidence of practice: it never sets, suggests or orders the entry's strength. The `CatalogSnapshot` does not carry it. |
 
 Each item of `sources` is either an external reference or a path in a group repository:
 

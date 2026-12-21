@@ -4,6 +4,7 @@
 // a maintainer last fetched it. Everything here is pure: no file, network or clock access, except
 // that the caller passes the time in.
 
+import { describeValue } from "./findings.mjs";
 import { daysSince } from "./rules/stale-authority.mjs";
 
 /** The record schemaVersion this toolkit writes and reads. */
@@ -53,11 +54,39 @@ export function factNumber(id) {
 }
 
 /** The comment that opens every record file. */
-export const RECORD_HEADER = "# ExtractRecord (ADR 0015): what this GroupRepository's extract held when it was last fetched. Written by node scripts/catalog.mjs import-record; run it again rather than editing this file.";
+export const RECORD_HEADER = "# ExtractRecord (ADR 0015): what this GroupRepository's extract held when it was last fetched. Written by node scripts/catalog.mjs import-record, which keeps every review on a refresh; it may also be edited by hand.";
 
 /**
- * Builds a group's record from a fetch of its extract (B1). Reviews of the record it replaces are
- * kept for facts still in force and dropped for the rest (B8).
+ * @param {string} id  A fact id, or anything a hand-written review gives as one.
+ * @returns {number} Its number for sorting; Infinity when it is not a fact id, so such reviews sort
+ *   last, in the order they were written.
+ */
+function reviewOrder(id) {
+  return typeof id === "string" && FACT_ID.test(id) ? factNumber(id) : Infinity;
+}
+
+/**
+ * @param {Record<string, any>} review  A review as a record holds it.
+ * @returns {Record<string, any>} Its fact and whichever of reason, reviewer and date it has, in
+ *   the order they are written.
+ */
+function reviewFields(review) {
+  return Object.fromEntries(REVIEW_FIELDS.filter((field) => review[field] !== undefined && review[field] !== null).map((field) => [field, review[field]]));
+}
+
+/**
+ * Sorts reviews by fact number, keeping the written order among equals.
+ * @param {Record<string, any>[]} reviews
+ * @returns {Record<string, any>[]} A new sorted list.
+ */
+export function sortReviews(reviews) {
+  return [...reviews].sort((a, b) => reviewOrder(a.fact) - reviewOrder(b.fact));
+}
+
+/**
+ * Builds a group's record from a fetch of its extract (B1). Every review of the record it replaces
+ * is kept, whatever has happened to its fact (B8); only an entry that is not a mapping with a fact
+ * cannot be written back and is left out.
  * @param {object} input
  * @param {string} input.repository  The GroupRepository as citations name it.
  * @param {string} input.revision    The full commit fetched.
@@ -75,11 +104,11 @@ export function recordFromExtract({ repository, revision, extract, exportedOn, d
     .flatMap((page) => page.facts.map((fact) => ({ id: fact.id, topic: page.topic, superseded: fact.superseded })))
     .sort((a, b) => factNumber(a.id) - factNumber(b.id))
     .map(({ id, topic, superseded }) => (superseded === null ? { id, topic } : { id, topic, superseded: { cause: superseded.cause, replacedBy: [...superseded.replacements] } }));
-  const inForce = new Set(facts.filter((fact) => fact.superseded === undefined).map((fact) => fact.id));
-  const reviews = (Array.isArray(previous?.reviews) ? previous.reviews : [])
-    .filter((review) => inForce.has(review?.fact))
-    .map(({ fact, reason, reviewer, date }) => ({ fact, reason, reviewer, date }))
-    .sort((a, b) => factNumber(a.fact) - factNumber(b.fact));
+  const reviews = sortReviews(
+    (Array.isArray(previous?.reviews) ? previous.reviews : [])
+      .filter((review) => review !== null && typeof review === "object" && !Array.isArray(review) && typeof review.fact === "string")
+      .map(reviewFields),
+  );
   return {
     schemaVersion: RECORD_VERSION,
     repository,
@@ -105,7 +134,7 @@ export function renderRecord(record) {
     const sup = superseded === undefined ? "" : `, superseded: {cause: ${q(superseded.cause)}, replacedBy: [${superseded.replacedBy.map(q).join(", ")}]}`;
     return `  - {id: ${q(id)}, topic: ${q(topic)}${sup}}`;
   };
-  const review = ({ fact: id, reason, reviewer, date }) => `  - {fact: ${q(id)}, reason: ${q(reason)}, reviewer: ${q(reviewer)}, date: ${q(date)}}`;
+  const review = (item) => `  - {${REVIEW_FIELDS.filter((field) => item[field] !== undefined).map((field) => `${field}: ${q(item[field])}`).join(", ")}}`;
   return [
     RECORD_HEADER,
     `schemaVersion: ${record.schemaVersion}`,
@@ -120,28 +149,91 @@ export function renderRecord(record) {
   ].join("\n");
 }
 
-/** How many days after the extract last changed a record counts as old (B5). */
+/** The default of evidence.oldAfterDays: how many days after the extract last changed a record counts as old (B5, B22). */
 export const OLD_AFTER_DAYS = 90;
 
-/** How many fact ids an awaiting-review warning lists before it says how many more there are (B3). */
+/** The default of evidence.listedFactIds: how many fact ids an awaiting-review warning lists before it says how many more there are (B3, B22). */
 export const AWAITING_LISTED = 10;
 
+/** The settings the evidence section of catalog/catalog.yml holds (B22). */
+export const EVIDENCE_SETTINGS = Object.freeze(["oldAfterDays", "listedFactIds"]);
+
 /**
- * @param {import("./types.mjs").Catalog} catalog
- * @returns {import("./types.mjs").RecordFile[]} The records whose content parsed and names a
- *   repository, in path order; the shape rule reports the rest.
+ * Reads the evidence section of catalog/catalog.yml (B22). Each setting is a whole number of 0 or
+ * more; a value that is not falls back to its default with a problem the record shape rule reports
+ * as a warning, so a setting can never fail a check.
+ * @param {Record<string, any>|null|undefined} settings  catalog/catalog.yml, as the catalog loaded it.
+ * @returns {{oldAfterDays: number, listedFactIds: number, problems: {item: string, message: string}[]}}
+ *   oldAfterDays 0 turns the old-extract warning off; listedFactIds 0 lists every id.
  */
-export function readableRecords(catalog) {
-  return (catalog.extractRecords ?? []).filter((record) => record.data !== null && typeof record.data.repository === "string");
+export function evidenceSettings(settings) {
+  const section = settings?.evidence;
+  const result = { oldAfterDays: OLD_AFTER_DAYS, listedFactIds: AWAITING_LISTED, problems: [] };
+  if (section === undefined || section === null) return result;
+  if (typeof section !== "object" || Array.isArray(section)) {
+    result.problems.push({ item: "evidence", message: `expected ${EVIDENCE_SETTINGS.join(" and ")}; found ${describeValue(section)}, so the defaults are used` });
+    return result;
+  }
+  const read = (name, unit, fallback) => {
+    if (!Object.hasOwn(section, name)) return fallback;
+    const value = section[name];
+    if (Number.isInteger(value) && value >= 0) return value;
+    result.problems.push({ item: `evidence.${name}`, message: `expected a whole number of ${unit}, 0 or more; found ${describeValue(value)}, so the default of ${fallback} is used` });
+    return fallback;
+  };
+  result.oldAfterDays = read("oldAfterDays", "days", OLD_AFTER_DAYS);
+  result.listedFactIds = read("listedFactIds", "ids", AWAITING_LISTED);
+  for (const name of Object.keys(section)) {
+    if (!EVIDENCE_SETTINGS.includes(name)) result.problems.push({ item: `evidence.${name}`, message: `evidence holds only ${EVIDENCE_SETTINGS.join(" and ")}, so this setting is ignored` });
+  }
+  return result;
+}
+
+/**
+ * @param {import("./types.mjs").RecordFile} record
+ * @returns {boolean} Whether the record can be counted at all: it parsed as a mapping, has this
+ *   toolkit's schemaVersion and names a repository.
+ */
+export function isReadableRecord(record) {
+  const data = record.data;
+  return data !== null && data.schemaVersion === RECORD_VERSION && typeof data.repository === "string" && data.repository.trim() !== "";
+}
+
+/**
+ * A repository name as every comparison here sees it: in lowercase, as GitHub compares repository
+ * names (B14).
+ * @param {unknown} repository  A repository as a record or citation writes it.
+ * @returns {string} The name in lowercase.
+ */
+export function sameName(repository) {
+  return String(repository).toLowerCase();
+}
+
+/**
+ * The records every count reads (B11, ADR 0015). A record that cannot be counted, or that names the
+ * same repository as another record (compared without regard to case), is left out, as if its group
+ * were unrecorded; the record shape rule warns about each one. Nothing about a record ever fails a
+ * check.
+ * @param {import("./types.mjs").Catalog} catalog
+ * @returns {import("./types.mjs").RecordFile[]} The usable records, in path order.
+ */
+export function usableRecords(catalog) {
+  const readable = (catalog.extractRecords ?? []).filter(isReadableRecord);
+  const named = new Map();
+  for (const record of readable) {
+    const name = sameName(record.data.repository);
+    named.set(name, (named.get(name) ?? 0) + 1);
+  }
+  return readable.filter((record) => named.get(sameName(record.data.repository)) === 1);
 }
 
 /**
  * @param {import("./types.mjs").RecordFile} record
  * @returns {{id: string, topic?: string, superseded?: {cause?: string, replacedBy?: string[]}}[]}
- *   Its facts that have a string id, in file order.
+ *   Its facts whose id is F and a number, in file order; any other fact is skipped (B11).
  */
 function recordFacts(record) {
-  return (Array.isArray(record.data.facts) ? record.data.facts : []).filter((fact) => fact !== null && typeof fact === "object" && typeof fact.id === "string");
+  return (Array.isArray(record.data.facts) ? record.data.facts : []).filter((fact) => fact !== null && typeof fact === "object" && typeof fact.id === "string" && FACT_ID.test(fact.id));
 }
 
 /**
@@ -156,12 +248,12 @@ export function factCitations(entry) {
 /**
  * Says what the catalog's records know of one fact citation.
  * @param {object} citation  A citation that names a fact.
- * @param {import("./types.mjs").RecordFile[]} records  From readableRecords.
+ * @param {import("./types.mjs").RecordFile[]} records  From usableRecords.
  * @returns {{state: "in-force"|"superseded"|"unrecorded", record?: import("./types.mjs").RecordFile, cause?: string, replacedBy?: string[]}}
  *   unrecorded when no record names the citation's repository, or its record does not hold the fact.
  */
 export function citationState(citation, records) {
-  const record = records.find((item) => item.data.repository === citation.repository);
+  const record = records.find((item) => sameName(item.data.repository) === sameName(citation.repository));
   const fact = record === undefined ? undefined : recordFacts(record).find((item) => item.id === citation.fact);
   if (fact === undefined) return { state: "unrecorded" };
   if (fact.superseded === undefined) return { state: "in-force", record };
@@ -176,8 +268,8 @@ export function citationState(citation, records) {
  * @returns {string[]} Fact ids, sorted by number.
  */
 export function awaitingReview(record, entries) {
-  const { repository } = record.data;
-  const cited = new Set(entries.flatMap(factCitations).filter((citation) => citation.repository === repository).map((citation) => String(citation.fact)));
+  const repository = sameName(record.data.repository);
+  const cited = new Set(entries.flatMap(factCitations).filter((citation) => sameName(citation.repository) === repository).map((citation) => String(citation.fact)));
   const reviewed = new Set((Array.isArray(record.data.reviews) ? record.data.reviews : []).map((review) => review?.fact));
   return recordFacts(record)
     .filter((fact) => fact.superseded === undefined && !cited.has(fact.id) && !reviewed.has(fact.id))
@@ -188,12 +280,14 @@ export function awaitingReview(record, entries) {
 /**
  * @param {import("./types.mjs").RecordFile} record
  * @param {Date} now
+ * @param {number} [oldAfterDays]  From evidenceSettings; 0 means no extract is ever old (B22).
  * @returns {number|null} How many days ago the extract last changed, when that is more than
- *   OLD_AFTER_DAYS; null otherwise, or when the date is not a real one (B5).
+ *   oldAfterDays; null otherwise, or when the date is not a real one (B5).
  */
-export function oldAge(record, now) {
+export function oldAge(record, now, oldAfterDays = OLD_AFTER_DAYS) {
+  if (oldAfterDays === 0) return null;
   const days = daysSince(record.data.exportedOn, now);
-  return days !== null && days > OLD_AFTER_DAYS ? days : null;
+  return days !== null && days > oldAfterDays ? days : null;
 }
 
 /**
@@ -206,13 +300,14 @@ export function oldAge(record, now) {
  *   old: {record: import("./types.mjs").RecordFile, days: number}[],
  *   unrecorded: string[],
  * }} awaiting and old in record path order; superseded in entry path order, each fact of an entry
- *   once; unrecorded is the cited group repositories that have no record, sorted.
+ *   once; unrecorded is the cited group repositories that have no record, in lowercase and sorted.
  */
 export function evidenceSummary(catalog, now) {
-  const records = readableRecords(catalog);
+  const records = usableRecords(catalog);
   const entries = catalog.entries ?? [];
+  const { oldAfterDays } = evidenceSettings(catalog.settings);
   const awaiting = records.map((record) => ({ record, facts: awaitingReview(record, entries) })).filter((item) => item.facts.length > 0);
-  const old = records.map((record) => ({ record, days: oldAge(record, now) })).filter((item) => item.days !== null);
+  const old = records.map((record) => ({ record, days: oldAge(record, now, oldAfterDays) })).filter((item) => item.days !== null);
   const superseded = [];
   const unrecorded = new Set();
   for (const entry of entries) {
@@ -223,7 +318,7 @@ export function evidenceSummary(catalog, now) {
         seen.add(String(citation.fact));
         superseded.push({ entry, fact: String(citation.fact), record: known.record, cause: known.cause, replacedBy: known.replacedBy });
       }
-      if (!records.some((record) => record.data.repository === citation.repository)) unrecorded.add(String(citation.repository));
+      if (!records.some((record) => sameName(record.data.repository) === sameName(citation.repository))) unrecorded.add(sameName(citation.repository));
     }
   }
   return { awaiting, superseded, old, unrecorded: [...unrecorded].sort() };
@@ -231,16 +326,16 @@ export function evidenceSummary(catalog, now) {
 
 /**
  * The cited-by rollup of one entry (B14, B15, B16, ADR 0016): how many distinct SourceRepository
- * values, compared exactly as written, its fact citations name, leaving out every citation of a fact
+ * values, compared without regard to case, its fact citations name, leaving out every citation of a fact
  * that its group's record shows superseded. A citation of a group with no record counts, as it was in
  * force when cited.
  * @param {import("./types.mjs").EntryFile} entry
- * @param {import("./types.mjs").RecordFile[]} records  From readableRecords.
+ * @param {import("./types.mjs").RecordFile[]} records  From usableRecords.
  * @returns {number|null} The count, which may be 0; null when the entry cites no fact.
  */
 export function rollup(entry, records) {
   const citations = factCitations(entry);
   if (citations.length === 0) return null;
   const counted = citations.filter((citation) => citationState(citation, records).state !== "superseded");
-  return new Set(counted.map((citation) => String(citation.sourceRepository))).size;
+  return new Set(counted.map((citation) => sameName(citation.sourceRepository))).size;
 }

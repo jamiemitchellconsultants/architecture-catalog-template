@@ -11,7 +11,7 @@
 
 import { generatedMarkers, readGeneratedBlock, replaceGeneratedBlock } from "./markdown.mjs";
 import { domainAuthority, domainMap, readableDomains, readableEntries } from "./model.mjs";
-import { readableRecords, rollup } from "./evidence.mjs";
+import { rollup, usableRecords } from "./evidence.mjs";
 import { FILES } from "./paths.mjs";
 import { byKey, compareOrdinal } from "./order.mjs";
 
@@ -81,7 +81,7 @@ export function renderWhoToAsk(entry, catalog) {
  * repositories cite a fact still in force (B17), then one line for each source that cites an
  * ExtractedFact, in the entry's order (B14).
  * @param {import("./types.mjs").EntryFile} entry
- * @param {import("./types.mjs").RecordFile[]} [records]  From readableRecords; [] when the catalog
+ * @param {import("./types.mjs").RecordFile[]} [records]  From usableRecords; [] when the catalog
  *   holds no ExtractRecord, so every citation counts.
  * @returns {string} Markdown, starting "**Evidence of practice**", with no trailing newline; "" when
  *   the entry cites no fact.
@@ -230,7 +230,7 @@ export function renderDomainDirectory(catalog) {
  */
 export function generatedFiles(catalog, source) {
   const files = new Map([[FILES.directory, renderDomainDirectory(catalog)]]);
-  const records = readableRecords(catalog);
+  const records = usableRecords(catalog);
   for (const entry of readableEntries(catalog)) {
     try {
       const withWho = replaceGeneratedBlock(source.read(entry.path), WHO_TO_ASK, renderWhoToAsk(entry, catalog));

@@ -53,7 +53,9 @@
  * @property {string} path  Repository-relative path, catalog/evidence/<key>.yml.
  * @property {string} key   The file name without .yml.
  * @property {Record<string, any>|null} data  The parsed mapping, or null when it is not valid YAML
- *   or not a mapping (the problem is in Catalog.problems).
+ *   or not a mapping.
+ * @property {string} [problem]  Why data is null; the record shape rule reports it as a warning
+ *   (B11), never as a file error.
  */
 
 /**
@@ -63,8 +65,8 @@
  * @property {DomainFile[]} domains  Every domain, sorted by path.
  * @property {RecordFile[]} extractRecords  Every ExtractRecord file, sorted by path (ADR 0015).
  * @property {{dimensions: Record<string, {description?: string, values: string[]}>}|null} vocabulary
- * @property {{name?: string, contactRoute?: string, import?: {unreadableMarkers?: string[]}}} settings
- *   catalog/catalog.yml; import.unreadableMarkers is optional (B58).
+ * @property {{name?: string, contactRoute?: string, import?: {unreadableMarkers?: string[]}, evidence?: {oldAfterDays?: number, listedFactIds?: number}}} settings
+ *   catalog/catalog.yml; import.unreadableMarkers (B58) and the evidence section (B22) are optional.
  * @property {Record<string, any>|null} search
  * @property {string[]} files        Every path under catalog/, sorted.
  * @property {Finding[]} problems    Files that could not be read or are out of place.

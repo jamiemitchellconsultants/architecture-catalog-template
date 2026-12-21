@@ -6,7 +6,7 @@
 // carries its cited-by rollup, citedBySourceRepositories, from format 1.3.0 (ADR 0016).
 
 import { encodeVector } from "./embedders/vectors.mjs";
-import { readableRecords, rollup } from "./evidence.mjs";
+import { rollup, usableRecords } from "./evidence.mjs";
 import { findSection, sectionText } from "./markdown.mjs";
 import { deriveRelationships, domainAuthority, domainConcerns, domainMap, readableDomains, readableEntries } from "./model.mjs";
 import { FILES } from "./paths.mjs";
@@ -139,7 +139,7 @@ export async function buildIndex({ catalog, revision, repository, generatedAt = 
   const relationships = deriveRelationships(catalog);
   const entries = [...readableEntries(catalog)].sort(byKey((entry) => entry.id));
   const strengths = new Map(entries.map((entry) => [entry.id, entry.doc.frontmatter.strength]));
-  const extractRecords = readableRecords(catalog);
+  const extractRecords = usableRecords(catalog);
   const entryRecords = entries.map((entry) => {
     const { frontmatter } = entry.doc;
     const isPattern = entry.kind === "ArchitecturePattern";

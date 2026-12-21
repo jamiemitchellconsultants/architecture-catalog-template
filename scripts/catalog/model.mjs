@@ -120,7 +120,11 @@ export function loadCatalog(source) {
       if (place.type === "entry") entries.push({ path, id: place.id, kind: place.kind, doc, links: readLinks(doc) });
       else domains.push({ path, id: place.id, doc });
     } else if (place.type === "record") {
-      extractRecords.push({ path, key: place.key, data: readYamlFile(source, files, path, problems, parseRecordText) });
+      // A record that cannot be read is a warning from the record shape rule, never a file error (B11).
+      /** @type {import("./types.mjs").Finding[]} */
+      const unreadable = [];
+      const data = readYamlFile(source, files, path, unreadable, parseRecordText);
+      extractRecords.push(unreadable.length === 0 ? { path, key: place.key, data } : { path, key: place.key, data, problem: unreadable[0].message });
     } else if (place.type === "unknown") {
       problems.push(
         finding(

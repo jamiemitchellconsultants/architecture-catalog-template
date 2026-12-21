@@ -70,9 +70,11 @@ test("B14: an entry's record carries how many distinct source repositories its f
   assert.deepEqual(checkIndex(index, { pathExists: () => true }), []);
 });
 
-test("B14: source repositories are compared exactly as the citations write them", async () => {
+test("B14: source repositories are compared without regard to case, and otherwise as the citations write them", async () => {
   const index = await indexWith([cites("F1", ENGINE), cites("F3", `${ENGINE}/`)]);
   assert.equal(recordOf(index, "fare-cache").citedBySourceRepositories, 2);
+  const cased = await indexWith([cites("F1", ENGINE), cites("F3", ENGINE.toUpperCase())]);
+  assert.equal(recordOf(cased, "fare-cache").citedBySourceRepositories, 1);
 });
 
 test("B15: a citation of a fact the record shows superseded does not count, and an entry with none left counts 0", async () => {
