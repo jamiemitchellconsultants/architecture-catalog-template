@@ -60,7 +60,7 @@ increment 04 changes what 01 to 03 built, so that nothing about evidence can blo
 | [03](03-rollup.md) | The source repository rollup | B14, B15, B16, B17, B18, B20 | Q2, Q4 | 7–9 |
 | [04](04-enable-not-restrict.md) | Enable, not restrict | B22, B23, and the amendments to B2, B7, B8, B11 and B14 | Q2, Q3, Q4 | 10–14 |
 | [05](05-skill-and-sample.md) | The skill and the sample | B19, B21 | Q1, Q4 | 15–16 |
-| [06](06-division.md) | Evidence through a division | B9 | Q1, Q2 | 17–18 |
+| [06](06-division.md) | Evidence through a division | B9 | Q1, Q2 | 17–19 |
 
 Every behaviour id appears in exactly one row. B2, B7, B8, B11 and B14 belong to the increments
 that first delivered them; increment 04 delivers only their amendments. The superpowers plan
@@ -113,6 +113,7 @@ scripts/catalog/skills-evidence.test.mjs             Task 15
 scripts/sample-evidence.test.mjs                     Task 16
 scripts/catalog/import-record-division.test.mjs      Task 17
 scripts/catalog/rules/evidence-review-division.test.mjs   Task 18
+scripts/catalog/import-record-division-warning.test.mjs   Task 19
 ```
 
 ### An extract record (Task 3 writes it; Task 2 checks it; Tasks 10 and 13 relax both)

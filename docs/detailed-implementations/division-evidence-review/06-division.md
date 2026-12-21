@@ -1,12 +1,12 @@
-# 06 — Evidence through a division (Tasks 17–18)
+# 06 — Evidence through a division (Tasks 17–19)
 
 [← Overview](00-overview.md) · [Ontology](../../ontology.md)
 
-This increment delivers B9, and respects Q1 and Q2. It depends on increments 01, 02 and 04, and on the `divisionEvidence` section that confluence-ontology-import's ADR 0018 fixes in a group's `confluence-import.json`. When it is done, a record names the division its extract came through, and every nudge warning for that group names it.
+This increment delivers B9, and respects Q1 and Q2. It depends on increments 01, 02 and 04, and on the `divisionEvidence` section that confluence-ontology-import's ADR 0018 fixes in a group's `confluence-import.json`. When it is done, a record names the division its extract came through, every nudge warning for that group names it, and import-record warns when a group's division evidence is present but cannot be used.
 
 ### Task 17: Record the division a group's extract came through
 
-import-record reads the group's own configuration, `confluence-import.json` at the fetched revision, and when its `divisionEvidence` section (confluence-ontology-import ADR 0018: `repository`, `sourceId`, `commit`, `committedAt`) has a repository and a full commit, writes them into the `ExtractRecord` as `division` and says so in its output (B9). A group with no configuration, no `divisionEvidence` section, one without a full commit or a repository, or a configuration that is not JSON records none. The `divisions` key lists the divisions the group's glossary joins and is not evidence, and an older `division` key is not read.
+import-record reads the group's own configuration, `confluence-import.json` at the fetched revision, and when its `divisionEvidence` section (confluence-ontology-import ADR 0018: `repository`, `sourceId`, `commit`, `committedAt`) has a repository and a full commit, writes them into the `ExtractRecord` as `division` and says so in its output (B9). A group with no configuration, no `divisionEvidence` section, one without a full commit or a repository, or a configuration that is not JSON records none. The `divisions` key lists the divisions the group's glossary joins and is not evidence, and an older `division` key is not read. Task 19 adds a warning for a configuration or section that is present but cannot be used.
 
 **Files:**
 
@@ -470,9 +470,326 @@ test("B9: a group whose record names no division is named as before", () => {
    git push
    ```
 
+### Task 19: Warn when a group's division evidence cannot be used
+
+import-record warns when the group's `confluence-import.json` exists but is not a JSON object, or when its `divisionEvidence` section is present but is not an object, names no repository, or has no full commit hash (B9, amended after Jamie's review of increment 06). The record is still written, with no division, and the command still succeeds: the warning goes to stderr, naming the group, what is wrong and that correcting the group's configuration and running import-record again records the division. A group with no configuration file, or one with no `divisionEvidence` section, names no division and gets no warning, because that is every group that imports from Confluence alone.
+
+**Files:**
+
+- Test: `scripts/catalog/import-record-division-warning.test.mjs`
+- Modify: `scripts/catalog/commands/import-record.mjs`
+
+**Interfaces:**
+
+Consumes: From Task 17: `GROUP_CONFIG`, `groupDivision` and its place in `writeRecordFromFetch`.
+
+Produces (keep every doc comment in the implementation):
+
+`scripts/catalog/commands/import-record.mjs`:
+
+```js
+/**
+ * Reads the division a group's own configuration names its extract as coming through (B9): the
+ * repository and full commit of the division export it was written from, from the
+ * `divisionEvidence` section confluence-ontology-import's ADR 0018 fixes (`repository`, `sourceId`,
+ * `commit`, `committedAt`), and why none could be read. The `divisions` key lists the divisions the
+ * group's glossary joins and is not read here.
+ * @param {string} dir       The fetched clone.
+ * @param {string} revision  The commit it is pinned to.
+ * @returns {{division: {repository: string, commit: string}|null, warning: string|null}} The
+ *   division, or null when there is none. warning is null when the group names none (it has no
+ *   configuration file, or one with no divisionEvidence section), and otherwise says why a
+ *   configuration that cannot be read, or a section that cannot be used, gave no division.
+ */
+export function readGroupDivision(dir, revision) { … }
+
+// groupDivision(dir, revision) keeps its signature and returns readGroupDivision(dir, revision).division.
+// writeRecordFromFetch returns {path, record, warning}; run prints "warning: <group>: <warning>" on stderr
+// after the record's line on stdout, and still returns EXIT.OK.
+```
+
+- [ ] **Step 1: Write the failing test** **File:** `scripts/catalog/import-record-division-warning.test.mjs`
+
+```js
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { EXIT, main } from "./cli.mjs";
+import { GROUP_CONFIG, readGroupDivision } from "./commands/import-record.mjs";
+import { recordKey } from "./evidence.mjs";
+import { fetchRepository } from "./import-fetch.mjs";
+import { recordPath } from "./paths.mjs";
+import { captureIo, extractFiles, gitRepoWith, minimalCatalogFiles, tempDir } from "./test-support.mjs";
+
+const DIVISION = "example-org/travel-division-ontology";
+const DIVISION_COMMIT = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
+
+/**
+ * Fetches a group holding the v1 extract and the given group configuration, and records it.
+ * @param {object|string|null} config  The configuration's content, or null for no file.
+ * @returns {Promise<{code: number, stdout: string, stderr: string, text: string, dir: string, revision: string, group: string}>}
+ */
+async function recordWith(config) {
+  const files = extractFiles("v1");
+  if (config !== null) files[GROUP_CONFIG] = typeof config === "string" ? config : JSON.stringify(config, null, 2);
+  const group = gitRepoWith(files);
+  const catalog = gitRepoWith(minimalCatalogFiles());
+  const dir = fetchRepository({ repository: group.root, cwd: catalog.root, tmpRoot: tempDir("catalog-tmp-") }).dir;
+  const c = captureIo({ cwd: catalog.root });
+  const code = await main(["import-record", "--fetched", dir], c.io);
+  const text = readFileSync(join(catalog.root, recordPath(recordKey(group.root))), "utf8");
+  return { code, stdout: c.stdout(), stderr: c.stderr(), text, dir, revision: group.first, group: group.root };
+}
+
+/**
+ * @param {object} [changes]  Fields to replace in the divisionEvidence section.
+ * @returns {object} A group configuration whose divisionEvidence section pins the division export
+ *   (confluence-ontology-import ADR 0018).
+ */
+function pinned(changes = {}) {
+  return { divisionEvidence: { repository: DIVISION, sourceId: "fare-engine", commit: DIVISION_COMMIT, committedAt: "2026-12-10T08:00:00Z", ...changes } };
+}
+
+test("B9: a group that names no division records none and gets no warning", async () => {
+  for (const config of [null, { divisions: [DIVISION] }, { division: { repository: DIVISION, commit: DIVISION_COMMIT } }]) {
+    const result = await recordWith(config);
+    assert.equal(result.code, EXIT.OK, JSON.stringify(config));
+    assert.doesNotMatch(result.text, /\ndivision:/, JSON.stringify(config));
+    assert.equal(result.stderr, "", JSON.stringify(config));
+  }
+});
+
+test("B9: a configuration that cannot be read, or a divisionEvidence section that cannot be used, records no division and warns why", async () => {
+  const cases = [
+    ["{ not json", /confluence-import\.json at [0-9a-f]{7} is not valid JSON/],
+    ["[1, 2]", /confluence-import\.json at [0-9a-f]{7} is not a JSON object/],
+    [{ divisionEvidence: "fare-engine" }, /divisionEvidence section in confluence-import\.json at [0-9a-f]{7} is not an object/],
+    [pinned({ commit: "main" }), /divisionEvidence section in confluence-import\.json at [0-9a-f]{7} has no full commit hash \(found "main"\)/],
+    [pinned({ repository: " " }), /divisionEvidence section in confluence-import\.json at [0-9a-f]{7} names no repository/],
+    [pinned({ repository: undefined, commit: undefined }), /names no repository and has no full commit hash \(found null\)/],
+  ];
+  for (const [config, why] of cases) {
+    const result = await recordWith(config);
+    assert.equal(result.code, EXIT.OK, JSON.stringify(config));
+    assert.doesNotMatch(result.text, /\ndivision:/, JSON.stringify(config));
+    assert.match(result.stdout, /reviews kept/, "the record is still written and reported");
+    const lines = result.stderr.trimEnd().split("\n");
+    assert.equal(lines.length, 1, result.stderr);
+    assert.ok(lines[0].startsWith(`warning: ${result.group}: `), result.stderr);
+    assert.match(lines[0], why);
+    assert.match(lines[0], /so the record names no division\. Correct the group's configuration and run import-record again to record it\.$/);
+  }
+});
+
+test("B9: readGroupDivision gives the division and no warning for a usable pin", async () => {
+  const result = await recordWith(pinned());
+  assert.equal(result.stderr, "");
+  assert.deepEqual(readGroupDivision(result.dir, result.revision), { division: { repository: DIVISION, commit: DIVISION_COMMIT }, warning: null });
+});
+```
+
+- [ ] **Step 2: Run the test and see it fail**
+
+   Run `node --test scripts/catalog/import-record-division-warning.test.mjs`. Expected: the file fails to load, because `readGroupDivision` is not exported yet (`# fail 1`).
+
+- [ ] **Step 3: Change `import-record.mjs`** **Edit** `scripts/catalog/commands/import-record.mjs`.
+
+   Edit 1. Replace:
+
+   ```js
+   /**
+    * The division a group's own configuration names its extract as coming through (B9): the
+    * repository and full commit of the division export it was written from, from the
+    * `divisionEvidence` section confluence-ontology-import's ADR 0018 fixes (`repository`, `sourceId`,
+    * `commit`, `committedAt`). The `divisions` key lists the divisions the group's glossary joins and
+    * is not read here.
+    * @param {string} dir       The fetched clone.
+    * @param {string} revision  The commit it is pinned to.
+    * @returns {{repository: string, commit: string}|null} The division, or null when the group's
+    *   configuration is missing, unreadable, or pins no division evidence with a repository and a full
+    *   commit.
+    */
+   export function groupDivision(dir, revision) {
+     let config;
+     try {
+       config = JSON.parse(git(["show", `${revision}:${GROUP_CONFIG}`], { cwd: dir }));
+     } catch {
+       return null;
+     }
+     const pin = config?.divisionEvidence;
+     if (pin === null || typeof pin !== "object") return null;
+     if (typeof pin.repository !== "string" || pin.repository.trim() === "" || !FULL_COMMIT.test(String(pin.commit))) return null;
+     return { repository: pin.repository, commit: pin.commit };
+   }
+   ```
+
+   With:
+
+   ```js
+   /**
+    * Reads the division a group's own configuration names its extract as coming through (B9): the
+    * repository and full commit of the division export it was written from, from the
+    * `divisionEvidence` section confluence-ontology-import's ADR 0018 fixes (`repository`, `sourceId`,
+    * `commit`, `committedAt`), and why none could be read. The `divisions` key lists the divisions the
+    * group's glossary joins and is not read here.
+    * @param {string} dir       The fetched clone.
+    * @param {string} revision  The commit it is pinned to.
+    * @returns {{division: {repository: string, commit: string}|null, warning: string|null}} The
+    *   division, or null when there is none. warning is null when the group names none (it has no
+    *   configuration file, or one with no divisionEvidence section), and otherwise says why a
+    *   configuration that cannot be read, or a section that cannot be used, gave no division.
+    */
+   export function readGroupDivision(dir, revision) {
+     const at = `${GROUP_CONFIG} at ${revision.slice(0, 7)}`;
+     const none = (why) => ({ division: null, warning: `${why}, so the record names no division. Correct the group's configuration and run import-record again to record it.` });
+     let text;
+     try {
+       text = git(["show", `${revision}:${GROUP_CONFIG}`], { cwd: dir });
+     } catch {
+       return { division: null, warning: null };
+     }
+     let config;
+     try {
+       config = JSON.parse(text);
+     } catch (error) {
+       return none(`${at} is not valid JSON (${error.message})`);
+     }
+     if (config === null || typeof config !== "object" || Array.isArray(config)) return none(`${at} is not a JSON object`);
+     if (!Object.hasOwn(config, "divisionEvidence")) return { division: null, warning: null };
+     const pin = config.divisionEvidence;
+     if (pin === null || typeof pin !== "object" || Array.isArray(pin)) return none(`its divisionEvidence section in ${at} is not an object`);
+     const problems = [];
+     if (typeof pin.repository !== "string" || pin.repository.trim() === "") problems.push("names no repository");
+     if (!FULL_COMMIT.test(String(pin.commit))) problems.push(`has no full commit hash (found ${JSON.stringify(pin.commit ?? null)})`);
+     if (problems.length > 0) return none(`its divisionEvidence section in ${at} ${problems.join(" and ")}`);
+     return { division: { repository: pin.repository, commit: pin.commit }, warning: null };
+   }
+
+   /**
+    * The division a group's own configuration names its extract as coming through (B9), as
+    * readGroupDivision reads it, without the reason when there is none.
+    * @param {string} dir       The fetched clone.
+    * @param {string} revision  The commit it is pinned to.
+    * @returns {{repository: string, commit: string}|null} The division, or null when the group's
+    *   configuration is missing, unreadable, or pins no division evidence with a repository and a full
+    *   commit.
+    */
+   export function groupDivision(dir, revision) {
+     return readGroupDivision(dir, revision).division;
+   }
+   ```
+
+   Edit 2. Replace:
+
+   ```js
+    * @returns {{path: string, record: Record<string, any>}} path is repository-relative.
+    * @throws {Error} When the fetch holds no extract, or any part of it was refused (Q2).
+    */
+   export function writeRecordFromFetch({ dir, cwd }) {
+   ```
+
+   With:
+
+   ```js
+    * @returns {{path: string, record: Record<string, any>, warning: string|null}} path is
+    *   repository-relative; warning says why the group's configuration gave no division, as
+    *   readGroupDivision reads it (B9).
+    * @throws {Error} When the fetch holds no extract, or any part of it was refused (Q2).
+    */
+   export function writeRecordFromFetch({ dir, cwd }) {
+   ```
+
+   Edit 3. Replace:
+
+   ```js
+     const file = join(cwd, path);
+     const record = recordFromExtract({
+       repository: manifest.repository,
+       revision: manifest.revision,
+       extract,
+       exportedOn: extractChangedOn(dir, manifest.revision),
+       division: groupDivision(dir, manifest.revision),
+       previous: readRecord(file),
+     });
+     mkdirSync(dirname(file), { recursive: true });
+     writeFileSync(file, renderRecord(record));
+     return { path, record };
+   ```
+
+   With:
+
+   ```js
+     const file = join(cwd, path);
+     const { division, warning } = readGroupDivision(dir, manifest.revision);
+     const record = recordFromExtract({
+       repository: manifest.repository,
+       revision: manifest.revision,
+       extract,
+       exportedOn: extractChangedOn(dir, manifest.revision),
+       division,
+       previous: readRecord(file),
+     });
+     mkdirSync(dirname(file), { recursive: true });
+     writeFileSync(file, renderRecord(record));
+     return { path, record, warning };
+   ```
+
+   Edit 4. Replace:
+
+   ```js
+    * @returns {Promise<number>} EXIT.OK with the record's path on stdout; EXIT.FAILED with why on
+    *   stderr and nothing written.
+   ```
+
+   With:
+
+   ```js
+    * @returns {Promise<number>} EXIT.OK with the record's path on stdout, and a warning on stderr when
+    *   the group's configuration gave no division it could use (B9); EXIT.FAILED with why on stderr
+    *   and nothing written.
+   ```
+
+   Edit 5. Replace:
+
+   ```js
+         const { path, record } = writeRecordFromFetch({ dir: values.fetched, cwd: io.cwd });
+         const inForce = record.facts.filter((fact) => fact.superseded === undefined).length;
+         const through = record.division === undefined ? "" : `, through ${record.division.repository} at ${record.division.commit.slice(0, 7)}`;
+         io.stdout(`${path}: ${record.facts.length} facts, ${inForce} in force, ${record.reviews.length} reviews kept, extract last changed ${record.exportedOn}${through}\n`);
+         return EXIT.OK;
+   ```
+
+   With:
+
+   ```js
+         const { path, record, warning } = writeRecordFromFetch({ dir: values.fetched, cwd: io.cwd });
+         const inForce = record.facts.filter((fact) => fact.superseded === undefined).length;
+         const through = record.division === undefined ? "" : `, through ${record.division.repository} at ${record.division.commit.slice(0, 7)}`;
+         io.stdout(`${path}: ${record.facts.length} facts, ${inForce} in force, ${record.reviews.length} reviews kept, extract last changed ${record.exportedOn}${through}\n`);
+         if (warning !== null) io.stderr(`warning: ${record.repository}: ${warning}\n`);
+         return EXIT.OK;
+   ```
+
+- [ ] **Step 4: Run the tests and see them pass**
+
+   Run `node --test scripts/catalog/import-record-division-warning.test.mjs scripts/catalog/import-record-division.test.mjs scripts/catalog/import-record.test.mjs`, expecting `# pass 11`, `# fail 0`.
+
+- [ ] **Step 5: Run the whole suite and the ontology check**
+
+   Run `npm test`, then run `node scripts/check-ontology-terms.mjs`. Expected: `npm test` reports `# fail 0` apart from the environment-dependent tests the overview names, and the ontology check prints `ontology term check: OK`.
+
+- [ ] **Step 6: Commit and push**
+
+   ```bash
+   git add -A
+   git commit -m "feat(catalog): warn when a group's division evidence cannot be used"
+   git push
+   ```
+
 ## Build handoff
 
-When Task 18 is pushed, run `npm run acceptance`. Compare any failure with the same command on a clean `origin/main` checkout, as the overview says: a test that fails there too is the environment's, and any other failure is this increment's to fix. Check that CI is green on the pushed commit. Then tick each criterion in the [Dev] Build section of feature #60 with `node scripts/feature.mjs tick --feature 60 --phase dev-build --text "<the criterion's text>"`, and post the handoff to the user phase:
+When Task 19 is pushed, run `npm run acceptance`. Compare any failure with the same command on a clean `origin/main` checkout, as the overview says: a test that fails there too is the environment's, and any other failure is this increment's to fix. Check that CI is green on the pushed commit. Then tick each criterion in the [Dev] Build section of feature #60 with `node scripts/feature.mjs tick --feature 60 --phase dev-build --text "<the criterion's text>"`, and post the handoff to the user phase:
 
 ```bash
 cat > .git/handoff.md <<'END'

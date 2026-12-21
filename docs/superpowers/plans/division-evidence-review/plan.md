@@ -112,7 +112,7 @@ none of it. In short:
 | 03 The source repository rollup | B14, B15, B16, B17, B18, B20 | Q2, Q4 | 7–9 |
 | 04 Enable, not restrict | B22, B23, and the amendments to B2, B7, B8, B11 and B14 | Q2, Q3, Q4 | 10–14 |
 | 05 The skill and the sample | B19, B21 | Q1, Q4 | 15–16 |
-| 06 Evidence through a division | B9 | Q1, Q2 | 17–18 |
+| 06 Evidence through a division | B9 | Q1, Q2 | 17–19 |
 
 The feature adds no infrastructure, authentication or pipeline, so the walking skeleton is the
 thinnest path through what the nudge and the rollup both need: a record written from a fetch,
@@ -232,6 +232,10 @@ names B1, B2, B7 and B23, which increments 01 and 04 deliver in code.
     `scripts/catalog/rules/evidence-review.mjs`. Interfaces: `groupName`. Tests:
     `scripts/catalog/rules/evidence-review-division.test.mjs` (B9). Commit:
     `feat(catalog): name the division in nudge warnings`.
+19. **Warn when division evidence cannot be used.** Files:
+    `scripts/catalog/commands/import-record.mjs`. Interfaces: `readGroupDivision(dir, revision)`
+    giving `{division, warning}`. Tests: `scripts/catalog/import-record-division-warning.test.mjs`
+    (B9). Commit: `feat(catalog): warn when a group's division evidence cannot be used`.
 
 ## Review focus
 
