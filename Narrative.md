@@ -52,6 +52,7 @@ This document records what was asked, what was decided, why, and what followed.
 | [42](#entry-build-60-increment-04-enable-not-restrict) | 2026-12-21 | Build #60 increment 04: enable, not restrict | product | Make every `ExtractRecord` problem a warning. Leave an unusable record out of every count instead of failing the check. Allow hand-written records. Compare repository names without case. |
 | [43](#entry-build-60-increment-05-the-skill-and-the-sample) | 2026-12-21 | Build #60 increment 05: the skill and the sample | product | Teach the catalog-import skill the import-record flow, with the relaxed review options, and keep it from recording a review unless the maintainer asks, because a review records the maintainer's judgement. |
 | [44](#entry-build-60-increment-06-evidence-through-a-division) | 2026-12-21 | Build #60 increment 06: evidence through a division | product | Read `divisionEvidence` from the group's `confluence-import.json` at the revision being recorded. Copy its repository and commit into the `ExtractRecord`, and name that division in the nudge's warnings. |
+| [45](#entry-skip-catalog-checks-on-narrative-proposal-pull-requests) | 2026-12-21 | Skip catalog checks on narrative proposal pull requests | product | A `catalog-scope` job decides whether a pull request is a narrative proposal: an `automation/narrative-pr-*` branch, opened by `github-actions[bot]`, changing only `Narrative.md` or files under `narrative/`. |
 
 ---
 
@@ -1279,3 +1280,23 @@ Read `divisionEvidence` from the group's `confluence-import.json` at the revisio
 ## Consequences
 
 Evidence that reached a group through a division is visible as such in the catalog's records and warnings, which is what the soft nudge in decision 4 needs. The catalog now depends on the `divisionEvidence` key staying as ADR 0018 defines it. A rename of the section would still be silent, because an absent section is the normal Confluence-only case. A malformed pin is no longer silent. All six increments are built, so the user phase comes next.
+
+---
+
+<a id="entry-skip-catalog-checks-on-narrative-proposal-pull-requests"></a>
+
+## Entry 45 — 2026-12-21 — Skip catalog checks on narrative proposal pull requests
+
+*Kind: product. Status: accepted.*
+
+## Context
+
+Every narrative proposal pull request opened by `github-actions[bot]` ran the full catalog check: catalog validation, generated-text, reviewer notice and the toolkit's own unit tests, about a minute of runner time and a page of irrelevant results per proposal. The catalog check deliberately has no path filter, because a required check that does not run blocks the merge, so a path filter was not an option.
+
+## Decision
+
+A `catalog-scope` job decides whether a pull request is a narrative proposal: an `automation/narrative-pr-*` branch, opened by `github-actions[bot]`, changing only `Narrative.md` or files under `narrative/`. The catalog validation, generated-text, reviewer-notice and toolkit-test jobs are skipped on such a pull request, through a job-level condition, so they report as skipped, which satisfies the required checks. The secret scan, the feature gate and the Narrative validation still run. The file test was added on top of the branch and author test because someone with write access could push catalog files onto a proposal branch. If `catalog-scope` fails, the catalog jobs run rather than being skipped. Rejected: a path filter (a required check that never starts blocks the merge), and skipping by branch and author alone (it would let catalog changes on a proposal branch bypass validation).
+
+## Consequences
+
+Narrative proposals show only the checks that can say something about them and cost one short scoping job instead of four catalog jobs. Every other pull request waits a few seconds longer, because the catalog jobs other than the secret scan now start after `catalog-scope`. The skip relies on GitHub treating a job skipped by its condition as a passing required check. `.project-narrative.json` is deliberately not on the narrative-only list, so a proposal that changes the configuration runs the full check. The same pattern is not applied to `feature-gate`, which comes from the init-repo kit and stays identical across repositories.
