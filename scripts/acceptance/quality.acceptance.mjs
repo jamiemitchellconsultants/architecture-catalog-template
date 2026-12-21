@@ -65,7 +65,8 @@ test("Q1: the validation check reports within 5 minutes for a catalog of 1,000 e
   assert.equal(code, 0, out.slice(0, 2000));
   assert.ok(elapsed < Q1_LIMIT_MS, `validation took ${Math.round(elapsed / 1000)} s`);
   const workflow = readFileSync(join(REPO_ROOT, ".github/workflows/catalog-check.yml"), "utf8");
-  assert.match(workflow, /catalog-validation:\n {4}name: catalog-validation\n {4}runs-on: ubuntu-latest\n {4}timeout-minutes: 5\n/, "the job itself stops at 5 minutes");
+  // catalog-scope (#82) puts needs and if between the job's name and its runner.
+  assert.match(workflow, /catalog-validation:\n {4}name: catalog-validation\n(?: {4}(?:needs|if): .*\n)* {4}runs-on: ubuntu-latest\n {4}timeout-minutes: 5\n/, "the job itself stops at 5 minutes");
 });
 
 test("Q3: the quality report states the measure, and once the target is in force, at least 80% of at least 30 queries are found", { skip: NEEDS_MODEL }, async () => {
