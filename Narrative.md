@@ -49,6 +49,7 @@ This document records what was asked, what was decided, why, and what followed.
 | [39](#entry-build-division-evidence-review-increment-03-source-repository-rollup-60) | 2026-12-20 | Build: division evidence review, increment 03 source repository rollup (#60) | product | Carry the count as the optional integer `citedBySourceRepositories` on each entry record with fact citations, at index format 1.3.0, and open the evidence block with the same count, both from one `rollup` function, as ADR 0016 and plan… |
 | [40](#entry-docs-feature-amend-division-evidence-review-to-enable-not-restrict-60) | 2026-12-20 | docs(feature): amend division evidence review to enable, not restrict (#60) | product | Nothing about division evidence can fail a check. Record problems are warnings, and a record the toolkit cannot use is counted as unrecorded, which keeps every output deterministic. |
 | [41](#entry-docs-plan-amend-division-evidence-review-plan-to-enable-not-restrict-60) | 2026-12-20 | docs(plan): amend division evidence review plan to enable, not restrict (#60) | product | A new increment 04 changes the built code in five tasks before the skill and the sample. The skill and the sample, now increment 05, then describe the relaxed behaviour, and the division, now increment 06, reads `divisionEvidence`. |
+| [42](#entry-build-60-increment-04-enable-not-restrict) | 2026-12-21 | Build #60 increment 04: enable, not restrict | product | Make every `ExtractRecord` problem a warning. Leave an unusable record out of every count instead of failing the check. Allow hand-written records. Compare repository names without case. |
 
 ---
 
@@ -1216,3 +1217,23 @@ A new increment 04 changes the built code in five tasks before the skill and the
 ## Consequences
 
 The remaining build is three increments of 5, 2 and 2 tasks instead of two increments of 2. Increment 04 changes several of this feature's own earlier tests where the amended behaviours change their expectations (B5, B7, B8, B11, B14), and no other existing test. Task numbers 10 to 13 now name different tasks than in the merged plan of PR #64.
+
+---
+
+<a id="entry-build-60-increment-04-enable-not-restrict"></a>
+
+## Entry 42 — 2026-12-21 — Build #60 increment 04: enable, not restrict
+
+*Kind: product. Status: accepted.*
+
+## Context
+
+After increments 01 to 03 merged, Jamie reviewed the feature's decisions against a principle: the catalog's maintainers are highly skilled, technical and trusted, and the tools should support them, not impose narrow restrictions. A hard block stays only where integrity, consent or security needs one. The design amendment #72 and the plan amendment #74 turned the remaining blocks and fixed values into warnings, defaults and settings, and this increment builds them.
+
+## Decision
+
+Make every `ExtractRecord` problem a warning. Leave an unusable record out of every count instead of failing the check. Allow hand-written records. Compare repository names without case. Make the old-extract age and the listed-id count catalog settings, with 0 meaning off and all. Let a review cover many facts or every awaiting fact, with an optional reason and a default reviewer. Keep every review on a refresh. Let propose leave the record alone. Keep these blocks: import-record refuses an unknown fact id (integrity), superseded citations don't count (integrity), and the count never drives strength or search.
+
+## Consequences
+
+No extract record can now fail a catalog check, so a broken record shows up only as a warning and as a missing count. Maintainers who ignore warnings can therefore miss a record that counts for nothing. Catalogs can tune or switch off the age nudge and the id list. Hand edits are allowed, so the format documented in the record header is now a contract that people write to, not only one the tool writes. Names that differ only in case now count as one repository. A catalog that relied on case-distinct names would see its counts merge.
