@@ -149,6 +149,18 @@ export function renderRecord(record) {
   ].join("\n");
 }
 
+/**
+ * Names a record's group as nudge messages show it: with the division its extract came through,
+ * when the record names one (B9).
+ * @param {import("./types.mjs").RecordFile} record  A readable record.
+ * @returns {string} "owner/name", or "owner/name (via <division> at <short commit>)".
+ */
+export function groupName(record) {
+  const { repository, division } = record.data;
+  if (division === null || typeof division !== "object" || typeof division.repository !== "string") return repository;
+  return `${repository} (via ${division.repository} at ${String(division.commit).slice(0, 7)})`;
+}
+
 /** The default of evidence.oldAfterDays: how many days after the extract last changed a record counts as old (B5, B22). */
 export const OLD_AFTER_DAYS = 90;
 
