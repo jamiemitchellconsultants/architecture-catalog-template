@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import { parseDocument } from "yaml";
 import { run as runBuild } from "./catalog/commands/build.mjs";
 import { loadCatalog } from "./catalog/model.mjs";
+import { CATALOG_DIR, EVIDENCE_FOLDER } from "./catalog/paths.mjs";
 import { workingTreeSource } from "./catalog/sources.mjs";
 import { validateCatalog } from "./catalog/validate.mjs";
 import { isInitialised, sampleIds, TEMPLATE_MARKER } from "./template-state.mjs";
@@ -80,7 +81,8 @@ function parseArguments(argv) {
 
 /**
  * The catalog files as they will be after initialisation: sample entries and domains removed,
- * catalog.yml carrying the new name and contact route, and no reference queries.
+ * catalog.yml carrying the new name and contact route, and no reference queries. The ExtractRecord
+ * files in catalog/evidence/ are left out of the files, and initCatalog removes the folder (B21).
  * @returns {{files: Record<string, string>, removed: string[], kept: string[]}}
  */
 function plannedCatalog(root, { name, contactRoute }) {
@@ -90,6 +92,7 @@ function plannedCatalog(root, { name, contactRoute }) {
   const removed = [];
   const kept = [];
   for (const path of source.list()) {
+    if (path.startsWith(`${CATALOG_DIR}/${EVIDENCE_FOLDER}/`)) continue;
     const match = path.match(/^catalog\/(patterns|technologies|domains)\/([^/]+)\.md$/);
     if (match && match[2] !== "README") {
       const sample = match[1] === "domains" ? domains.has(match[2]) : entries.has(match[2]);
@@ -162,9 +165,12 @@ function planProblems(files) {
 }
 
 /**
+ * Initialises a copy: writes its name, contact route and stewards, and removes the SampleCatalog,
+ * its ExtractRecord files in catalog/evidence/ included (B21), and the template's history.
  * @param {string[]} argv
  * @param {{root?: string}} [options]
  * @returns {Promise<{name: string, contactRoute: string, stewards: string[], removed: string[], kept: string[]}>}
+ *   removed lists the sample's entry and domain files.
  * @throws {Error} Every argument problem and USAGE (B16); ALREADY_INITIALISED (B15); or each kept
  *   file that would not validate (B24). Nothing is written when it throws (Q1).
  */
@@ -197,6 +203,7 @@ export async function initCatalog(argv, options = {}) {
     writeFileSync(join(root, path), text);
   };
   for (const path of plan.removed) rmSync(join(root, path));
+  rmSync(join(root, CATALOG_DIR, EVIDENCE_FOLDER), { recursive: true, force: true });
   for (const path of ["catalog/catalog.yml", "catalog/reference-queries.yml"]) write(path, plan.files[path]);
   for (const [path, text] of rewritten) write(path, text);
   for (const name of fragments) rmSync(join(entries, name));
