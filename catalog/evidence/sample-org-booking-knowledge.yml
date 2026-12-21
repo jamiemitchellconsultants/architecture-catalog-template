@@ -1,0 +1,14 @@
+# ExtractRecord (ADR 0015): what this GroupRepository's extract held when it was last fetched. Written by node scripts/catalog.mjs import-record, which keeps every review on a refresh; it may also be edited by hand.
+schemaVersion: 1
+repository: "sample-org/booking-knowledge"
+revision: "5e1a9c3d7b2f4e6a8c0d1b3f5a7e9c2d4b6f8a01"
+source:
+  repository: "https://github.com/sample-org/booking-service"
+  commit: "9b7d5f3a1c8e6b4d2f0a9c7e5b3d1f8a6c4e2b09"
+exportedOn: "2026-12-01"
+facts:
+  - {id: "F1", topic: "storage"}
+  - {id: "F2", topic: "storage"}
+  - {id: "F3", topic: "backup"}
+reviews:
+  - {fact: "F3", reason: "Backups are run by the invented sample platform team, so no application team chooses them.", reviewer: "sample-maintainer", date: "2026-12-15"}

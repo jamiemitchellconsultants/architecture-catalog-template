@@ -87,6 +87,13 @@ test("B9: writes the name and contact route, removes the sample, empties the que
   assert.ok(existsSync(join(root, "catalog/templates/pattern.md")));
 });
 
+test("B21: removes every ExtractRecord in catalog/evidence/ with the rest of the sample", async () => {
+  const root = scratchCopy();
+  assert.ok(existsSync(join(root, "catalog/evidence/sample-org-booking-knowledge.yml")), "the seeded copy holds the sample's record");
+  await initCatalog(ARGS, { root });
+  assert.deepEqual(existsSync(join(root, "catalog/evidence")) ? readdirSync(join(root, "catalog/evidence")) : [], []);
+});
+
 test("B23: keeps a team's own entries and domains, removes edited sample entries, and lists both", async () => {
   const root = scratchCopy();
   writeFiles(root, {
