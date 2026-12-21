@@ -51,6 +51,7 @@ This document records what was asked, what was decided, why, and what followed.
 | [41](#entry-docs-plan-amend-division-evidence-review-plan-to-enable-not-restrict-60) | 2026-12-20 | docs(plan): amend division evidence review plan to enable, not restrict (#60) | product | A new increment 04 changes the built code in five tasks before the skill and the sample. The skill and the sample, now increment 05, then describe the relaxed behaviour, and the division, now increment 06, reads `divisionEvidence`. |
 | [42](#entry-build-60-increment-04-enable-not-restrict) | 2026-12-21 | Build #60 increment 04: enable, not restrict | product | Make every `ExtractRecord` problem a warning. Leave an unusable record out of every count instead of failing the check. Allow hand-written records. Compare repository names without case. |
 | [43](#entry-build-60-increment-05-the-skill-and-the-sample) | 2026-12-21 | Build #60 increment 05: the skill and the sample | product | Teach the catalog-import skill the import-record flow, with the relaxed review options, and keep it from recording a review unless the maintainer asks, because a review records the maintainer's judgement. |
+| [44](#entry-build-60-increment-06-evidence-through-a-division) | 2026-12-21 | Build #60 increment 06: evidence through a division | product | Read `divisionEvidence` from the group's `confluence-import.json` at the revision being recorded. Copy its repository and commit into the `ExtractRecord`, and name that division in the nudge's warnings. |
 
 ---
 
@@ -1258,3 +1259,23 @@ Teach the catalog-import skill the import-record flow, with the relaxed review o
 ## Consequences
 
 Agents using the skill now keep extract records up to date when they propose entries, and offer reviews without making them. The template's own pull requests show the evidence nudge, and the reviewer notice counts the sample's fact awaiting review. A copy initialised from the template starts with no evidence folder, as before. Changing the sample record now means changing the fixture and reseeding.
+
+---
+
+<a id="entry-build-60-increment-06-evidence-through-a-division"></a>
+
+## Entry 44 — 2026-12-21 — Build #60 increment 06: evidence through a division
+
+*Kind: product. Status: accepted.*
+
+## Context
+
+Issue #39's decision 6 records the division and its commit in the group's `confluence-import.json`, with no change to the extract format. confluence-ontology-import ADR 0018 fixed that section as `divisionEvidence` {repository, sourceId, commit, committedAt}. Maintainers reviewing evidence in the catalog had no way to tell that a group's facts came through a division.
+
+## Decision
+
+Read `divisionEvidence` from the group's `confluence-import.json` at the revision being recorded. Copy its repository and commit into the `ExtractRecord`, and name that division in the nudge's warnings. An absent configuration or section means no division and no warning, so groups that import only from Confluence are unaffected. A configuration or section that is present but cannot be used still gives no division and never fails the command, but import-record says what is wrong, so a mistyped pin is not invisible.
+
+## Consequences
+
+Evidence that reached a group through a division is visible as such in the catalog's records and warnings, which is what the soft nudge in decision 4 needs. The catalog now depends on the `divisionEvidence` key staying as ADR 0018 defines it. A rename of the section would still be silent, because an absent section is the normal Confluence-only case. A malformed pin is no longer silent. All six increments are built, so the user phase comes next.
