@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { EXIT, parseOptions, UsageError } from "../cli.mjs";
 import { EXTRACT_DIR, readExtract } from "../extract.mjs";
-import { awaitingReview, FACT_ID, recordFromExtract, recordKey, renderRecord, sortReviews } from "../evidence.mjs";
+import { awaitingReview, FACT_ID, FULL_COMMIT, recordFromExtract, recordKey, renderRecord, sortReviews } from "../evidence.mjs";
 import { git } from "../git.mjs";
 import { readManifest } from "../import-fetch.mjs";
 import { loadCatalog } from "../model.mjs";
@@ -30,14 +30,32 @@ export function extractChangedOn(dir, revision) {
   return git(["log", "-1", "--format=%cs", revision, "--", EXTRACT_DIR], { cwd: dir }).trim();
 }
 
+/** The group configuration file a GroupRepository keeps at its root, as confluence-ontology-import writes it. */
+export const GROUP_CONFIG = "confluence-import.json";
+
 /**
- * The division a group's own configuration names. confluence-ontology-import#112 has not fixed that
- * section's format yet, so until a later task reads it, there is none (B9).
- * @param {string} _dir  The fetched clone.
- * @returns {{repository: string, commit: string}|null}
+ * The division a group's own configuration names its extract as coming through (B9): the
+ * repository and full commit of the division export it was written from, from the
+ * `divisionEvidence` section confluence-ontology-import's ADR 0018 fixes (`repository`, `sourceId`,
+ * `commit`, `committedAt`). The `divisions` key lists the divisions the group's glossary joins and
+ * is not read here.
+ * @param {string} dir       The fetched clone.
+ * @param {string} revision  The commit it is pinned to.
+ * @returns {{repository: string, commit: string}|null} The division, or null when the group's
+ *   configuration is missing, unreadable, or pins no division evidence with a repository and a full
+ *   commit.
  */
-export function groupDivision(_dir) {
-  return null;
+export function groupDivision(dir, revision) {
+  let config;
+  try {
+    config = JSON.parse(git(["show", `${revision}:${GROUP_CONFIG}`], { cwd: dir }));
+  } catch {
+    return null;
+  }
+  const pin = config?.divisionEvidence;
+  if (pin === null || typeof pin !== "object") return null;
+  if (typeof pin.repository !== "string" || pin.repository.trim() === "" || !FULL_COMMIT.test(String(pin.commit))) return null;
+  return { repository: pin.repository, commit: pin.commit };
 }
 
 /**
@@ -77,7 +95,7 @@ export function writeRecordFromFetch({ dir, cwd }) {
     revision: manifest.revision,
     extract,
     exportedOn: extractChangedOn(dir, manifest.revision),
-    division: groupDivision(dir),
+    division: groupDivision(dir, manifest.revision),
     previous: readRecord(file),
   });
   mkdirSync(dirname(file), { recursive: true });
@@ -174,7 +192,8 @@ export async function run(argv, io) {
     try {
       const { path, record } = writeRecordFromFetch({ dir: values.fetched, cwd: io.cwd });
       const inForce = record.facts.filter((fact) => fact.superseded === undefined).length;
-      io.stdout(`${path}: ${record.facts.length} facts, ${inForce} in force, ${record.reviews.length} reviews kept, extract last changed ${record.exportedOn}\n`);
+      const through = record.division === undefined ? "" : `, through ${record.division.repository} at ${record.division.commit.slice(0, 7)}`;
+      io.stdout(`${path}: ${record.facts.length} facts, ${inForce} in force, ${record.reviews.length} reviews kept, extract last changed ${record.exportedOn}${through}\n`);
       return EXIT.OK;
     } catch (error) {
       io.stderr(`${error.message}\n`);
