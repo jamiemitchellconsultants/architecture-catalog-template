@@ -6,6 +6,15 @@
 # from a group repository (B57), and has nothing to fail on. It runs again when the description is
 # edited, so the notice shows whether the description records the owner team's confirmation. The
 # description is text a person wrote, so it reaches the script only through an environment variable.
+#
+# A narrative proposal changes only the decision history, never the catalog or the toolkit, so the
+# catalog-scope job marks it and the catalog jobs are skipped on it. A skipped job reports success,
+# so the required checks do not block its merge. It counts as a narrative proposal only when all
+# three hold: the branch is automation/narrative-pr-*, github-actions[bot] opened it (anyone can
+# name a branch, only the workflow token authors as the bot), and every file it changes is
+# Narrative.md or under narrative/ (someone with write access could push other files onto the
+# branch). If catalog-scope fails, the catalog jobs run. catalog-secret-scan always runs, because
+# the narrative text is copied from a pull request description a person wrote.
 
 name: catalog-check
 
@@ -17,8 +26,48 @@ permissions:
   contents: read
 
 jobs:
+  catalog-scope:
+    name: catalog-scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      narrative-proposal: ${{ steps.scope.outputs.narrative-proposal }}
+    steps:
+      - uses: actions/checkout@v4
+        if: startsWith(github.head_ref, 'automation/narrative-pr-') && github.event.pull_request.user.login == 'github-actions[bot]'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Decide whether this is a narrative proposal
+        id: scope
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          proposal=false
+          case "$HEAD_REF" in
+            automation/narrative-pr-*)
+              if [ "$AUTHOR" = "github-actions[bot]" ]; then
+                changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA")
+                other=$(printf '%s\n' "$changed" | grep -vE '^(Narrative\.md|narrative/.+)$' | grep -v '^$' || true)
+                if [ -n "$changed" ] && [ -z "$other" ]; then
+                  proposal=true
+                else
+                  echo "Changes outside the narrative, so the catalog checks run:"
+                  printf '%s\n' "$other"
+                fi
+              fi
+              ;;
+          esac
+          echo "narrative-proposal=$proposal" >> "$GITHUB_OUTPUT"
+          echo "Narrative proposal: $proposal"
+
   catalog-validation:
     name: catalog-validation
+    needs: catalog-scope
+    if: ${{ !cancelled() && needs.catalog-scope.outputs.narrative-proposal != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -50,6 +99,8 @@ jobs:
 
   catalog-generated-text:
     name: catalog-generated-text
+    needs: catalog-scope
+    if: ${{ !cancelled() && needs.catalog-scope.outputs.narrative-proposal != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -64,6 +115,8 @@ jobs:
 
   catalog-reviewer-notice:
     name: catalog-reviewer-notice
+    needs: catalog-scope
+    if: ${{ !cancelled() && needs.catalog-scope.outputs.narrative-proposal != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -90,6 +143,8 @@ jobs:
 
   catalog-toolkit-tests:
     name: catalog-toolkit-tests
+    needs: catalog-scope
+    if: ${{ !cancelled() && needs.catalog-scope.outputs.narrative-proposal != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
