@@ -50,6 +50,7 @@ This document records what was asked, what was decided, why, and what followed.
 | [40](#entry-docs-feature-amend-division-evidence-review-to-enable-not-restrict-60) | 2026-12-20 | docs(feature): amend division evidence review to enable, not restrict (#60) | product | Nothing about division evidence can fail a check. Record problems are warnings, and a record the toolkit cannot use is counted as unrecorded, which keeps every output deterministic. |
 | [41](#entry-docs-plan-amend-division-evidence-review-plan-to-enable-not-restrict-60) | 2026-12-20 | docs(plan): amend division evidence review plan to enable, not restrict (#60) | product | A new increment 04 changes the built code in five tasks before the skill and the sample. The skill and the sample, now increment 05, then describe the relaxed behaviour, and the division, now increment 06, reads `divisionEvidence`. |
 | [42](#entry-build-60-increment-04-enable-not-restrict) | 2026-12-21 | Build #60 increment 04: enable, not restrict | product | Make every `ExtractRecord` problem a warning. Leave an unusable record out of every count instead of failing the check. Allow hand-written records. Compare repository names without case. |
+| [43](#entry-build-60-increment-05-the-skill-and-the-sample) | 2026-12-21 | Build #60 increment 05: the skill and the sample | product | Teach the catalog-import skill the import-record flow, with the relaxed review options, and keep it from recording a review unless the maintainer asks, because a review records the maintainer's judgement. |
 
 ---
 
@@ -1237,3 +1238,23 @@ Make every `ExtractRecord` problem a warning. Leave an unusable record out of ev
 ## Consequences
 
 No extract record can now fail a catalog check, so a broken record shows up only as a warning and as a missing count. Maintainers who ignore warnings can therefore miss a record that counts for nothing. Catalogs can tune or switch off the age nudge and the id list. Hand edits are allowed, so the format documented in the record header is now a contract that people write to, not only one the tool writes. Names that differ only in case now count as one repository. A catalog that relied on case-distinct names would see its counts merge.
+
+---
+
+<a id="entry-build-60-increment-05-the-skill-and-the-sample"></a>
+
+## Entry 43 — 2026-12-21 — Build #60 increment 05: the skill and the sample
+
+*Kind: product. Status: accepted.*
+
+## Context
+
+Increments 01 to 04 gave the catalog `ExtractRecord` files, the review nudge, the source repository rollup, and the relaxations Jamie asked for. Maintainers work through the catalog-import skill, which did not yet mention any of it. The template's sample catalog had no record, so nobody trying the template out could see the nudge.
+
+## Decision
+
+Teach the catalog-import skill the import-record flow, with the relaxed review options, and keep it from recording a review unless the maintainer asks, because a review records the maintainer's judgement. Give the `SampleCatalog` one extract record, written through `npm run seed` rather than by hand. It shows a fact awaiting review, a cited fact and a review. init-catalog removes it with the rest of the sample.
+
+## Consequences
+
+Agents using the skill now keep extract records up to date when they propose entries, and offer reviews without making them. The template's own pull requests show the evidence nudge, and the reviewer notice counts the sample's fact awaiting review. A copy initialised from the template starts with no evidence folder, as before. Changing the sample record now means changing the fixture and reseeding.
