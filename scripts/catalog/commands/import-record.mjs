@@ -34,11 +34,47 @@ export function extractChangedOn(dir, revision) {
 export const GROUP_CONFIG = "confluence-import.json";
 
 /**
- * The division a group's own configuration names its extract as coming through (B9): the
+ * Reads the division a group's own configuration names its extract as coming through (B9): the
  * repository and full commit of the division export it was written from, from the
  * `divisionEvidence` section confluence-ontology-import's ADR 0018 fixes (`repository`, `sourceId`,
- * `commit`, `committedAt`). The `divisions` key lists the divisions the group's glossary joins and
- * is not read here.
+ * `commit`, `committedAt`), and why none could be read. The `divisions` key lists the divisions the
+ * group's glossary joins and is not read here.
+ * @param {string} dir       The fetched clone.
+ * @param {string} revision  The commit it is pinned to.
+ * @returns {{division: {repository: string, commit: string}|null, warning: string|null}} The
+ *   division, or null when there is none. warning is null when the group names none (it has no
+ *   configuration file, or one with no divisionEvidence section), and otherwise says why a
+ *   configuration that cannot be read, or a section that cannot be used, gave no division.
+ */
+export function readGroupDivision(dir, revision) {
+  const at = `${GROUP_CONFIG} at ${revision.slice(0, 7)}`;
+  const none = (why) => ({ division: null, warning: `${why}, so the record names no division. Correct the group's configuration and run import-record again to record it.` });
+  let text;
+  try {
+    text = git(["show", `${revision}:${GROUP_CONFIG}`], { cwd: dir });
+  } catch {
+    return { division: null, warning: null };
+  }
+  let config;
+  try {
+    config = JSON.parse(text);
+  } catch (error) {
+    return none(`${at} is not valid JSON (${error.message})`);
+  }
+  if (config === null || typeof config !== "object" || Array.isArray(config)) return none(`${at} is not a JSON object`);
+  if (!Object.hasOwn(config, "divisionEvidence")) return { division: null, warning: null };
+  const pin = config.divisionEvidence;
+  if (pin === null || typeof pin !== "object" || Array.isArray(pin)) return none(`its divisionEvidence section in ${at} is not an object`);
+  const problems = [];
+  if (typeof pin.repository !== "string" || pin.repository.trim() === "") problems.push("names no repository");
+  if (!FULL_COMMIT.test(String(pin.commit))) problems.push(`has no full commit hash (found ${JSON.stringify(pin.commit ?? null)})`);
+  if (problems.length > 0) return none(`its divisionEvidence section in ${at} ${problems.join(" and ")}`);
+  return { division: { repository: pin.repository, commit: pin.commit }, warning: null };
+}
+
+/**
+ * The division a group's own configuration names its extract as coming through (B9), as
+ * readGroupDivision reads it, without the reason when there is none.
  * @param {string} dir       The fetched clone.
  * @param {string} revision  The commit it is pinned to.
  * @returns {{repository: string, commit: string}|null} The division, or null when the group's
@@ -46,16 +82,7 @@ export const GROUP_CONFIG = "confluence-import.json";
  *   commit.
  */
 export function groupDivision(dir, revision) {
-  let config;
-  try {
-    config = JSON.parse(git(["show", `${revision}:${GROUP_CONFIG}`], { cwd: dir }));
-  } catch {
-    return null;
-  }
-  const pin = config?.divisionEvidence;
-  if (pin === null || typeof pin !== "object") return null;
-  if (typeof pin.repository !== "string" || pin.repository.trim() === "" || !FULL_COMMIT.test(String(pin.commit))) return null;
-  return { repository: pin.repository, commit: pin.commit };
+  return readGroupDivision(dir, revision).division;
 }
 
 /**
@@ -77,7 +104,9 @@ function readRecord(path) {
  * Writes the record of a fetch into the catalog's working tree, keeping every review of the record
  * it replaces (B1, B8).
  * @param {{dir: string, cwd: string}} input  dir is the fetched clone; cwd the catalog's clone.
- * @returns {{path: string, record: Record<string, any>}} path is repository-relative.
+ * @returns {{path: string, record: Record<string, any>, warning: string|null}} path is
+ *   repository-relative; warning says why the group's configuration gave no division, as
+ *   readGroupDivision reads it (B9).
  * @throws {Error} When the fetch holds no extract, or any part of it was refused (Q2).
  */
 export function writeRecordFromFetch({ dir, cwd }) {
@@ -90,17 +119,18 @@ export function writeRecordFromFetch({ dir, cwd }) {
   }
   const path = recordPath(recordKey(manifest.repository));
   const file = join(cwd, path);
+  const { division, warning } = readGroupDivision(dir, manifest.revision);
   const record = recordFromExtract({
     repository: manifest.repository,
     revision: manifest.revision,
     extract,
     exportedOn: extractChangedOn(dir, manifest.revision),
-    division: groupDivision(dir, manifest.revision),
+    division,
     previous: readRecord(file),
   });
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, renderRecord(record));
-  return { path, record };
+  return { path, record, warning };
 }
 
 /**
@@ -173,8 +203,9 @@ function reviewTargets(value) {
  *   awaiting>, with an optional --reason <text>, --reviewer <name> defaulting to the Git user name,
  *   and --date <YYYY-MM-DD> defaulting to today in UTC.
  * @param {import("../types.mjs").Io} io
- * @returns {Promise<number>} EXIT.OK with the record's path on stdout; EXIT.FAILED with why on
- *   stderr and nothing written.
+ * @returns {Promise<number>} EXIT.OK with the record's path on stdout, and a warning on stderr when
+ *   the group's configuration gave no division it could use (B9); EXIT.FAILED with why on stderr
+ *   and nothing written.
  * @throws {UsageError} When the options do not make one of the two forms, or a value is malformed.
  */
 export async function run(argv, io) {
@@ -190,10 +221,11 @@ export async function run(argv, io) {
   if (!reviewing) {
     if (values.fetched === undefined) throw new UsageError("--fetched <folder> is required, or --repository with --review");
     try {
-      const { path, record } = writeRecordFromFetch({ dir: values.fetched, cwd: io.cwd });
+      const { path, record, warning } = writeRecordFromFetch({ dir: values.fetched, cwd: io.cwd });
       const inForce = record.facts.filter((fact) => fact.superseded === undefined).length;
       const through = record.division === undefined ? "" : `, through ${record.division.repository} at ${record.division.commit.slice(0, 7)}`;
       io.stdout(`${path}: ${record.facts.length} facts, ${inForce} in force, ${record.reviews.length} reviews kept, extract last changed ${record.exportedOn}${through}\n`);
+      if (warning !== null) io.stderr(`warning: ${record.repository}: ${warning}\n`);
       return EXIT.OK;
     } catch (error) {
       io.stderr(`${error.message}\n`);
