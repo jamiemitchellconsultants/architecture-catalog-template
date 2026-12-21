@@ -229,3 +229,31 @@ This section summarises, in plain language, every executable acceptance test and
 | B23 | Local, Deployed | The sample's managed PostgreSQL entry is sample content, so `init-catalog` removes it, and it cites fact F2 of an invented group repository and `SourceRepository`. | — |
 | Q1 | Local | The extract reader and `import-cite` import no network or process module and no Git or GitHub helper, so only `import-fetch`'s existing clone touches Git. | — |
 | Q4 | Inspection | Only the index format version changes in existing tests (see 05-acceptance in feature.md). | — |
+
+## Feature #60: Division evidence review and rollup
+
+This section summarises, in plain language, every executable acceptance test and quality attribute check for Division evidence review and rollup (feature #60), for the person acting as user to review and approve. The walkthroughs and results are in the User section of [feature.md](../../docs/features/division-evidence-review/feature.md#user-runbook-user-guide-and-acceptance).
+
+- **Local** tests live in `division-evidence-review.acceptance.mjs`. Each makes a temporary clone of the approved catalog and a local `GroupRepository` holding a Confluence page and the code extract fixtures, sometimes with a `confluence-import.json`. They then run the catalog commands as a maintainer's agent does: import-fetch, import-record, import-cite, validate, notice with `--print`, build, index, snapshot, search and propose as a dry run. Nothing reaches GitHub, a division or a `SourceRepository`.
+- **Deployed** tests live at the end of `deployed.acceptance.mjs`. They only read the template's latest release and its `main` branch with your own gh sign-in, and `init-catalog` removes them.
+
+| Id | Runs | What it checks | Not checked |
+| --- | --- | --- | --- |
+| B1, Q2 | Local | Recording the fetched group writes one `ExtractRecord` with the fetched revision, the `SourceRepository` and its commit, the date the extract last changed, facts F1 to F5 with F2 superseded by F3, and no reviews. Recording the same fetch again gives the same bytes. | — |
+| B2 | Local | A dry-run propose with `--no-record` writes no record and says so; without it, the record is written from the same fetch. | — |
+| B3, B12, B13, Q2, Q3 | Local | With F3 cited, validation succeeds with 0 errors and exactly one evidence warning: 2 facts of the group (F1, F5) are cited by no entry and have no `FactReview`, naming catalog-import. Running it again prints the same. | The required checks on GitHub, shown instead by #78 and #80. |
+| B4, B8 | Local | After a re-export supersedes the cited F3, the record keeps both earlier reviews, the entry gets a warning naming F3, the cause, its replacement F6 and import-compare, and F6 awaits review. | — |
+| B5, B22, B23 | Local | A record edited by hand to an extract date of 2026-01-01 warns with the date, the age and more than 90 days. With `oldAfterDays: 0` and `listedFactIds: 1` the age warning goes and one id is listed with "and 2 more" and the setting's name. With `oldAfterDays: -3` a warning names the setting and 90 days is used, and `listedFactIds: 0` lists every id. | — |
+| B6, B10 | Local | With no evidence, the printed notice has no evidence line. With an entry citing a group the catalog has not recorded, the line counts 1 cited group repository with no extract record. After recording, it has exactly one evidence line with 2 facts awaiting review, ending "None of this blocks the merge." | Posting on a pull request. |
+| B7 | Local | A review naming F1 and F99 is refused, naming F99, and nothing is written. F1 is reviewed with a reason; `awaiting` reviews F3 and F5 under the clone's Git user name. The record then holds three reviews, only the first with a reason, and validation shows no evidence warning. | — |
+| B9 | Local | A group whose `confluence-import.json` pins a division at a full commit is recorded with that division, the output says "through" it, and the validation warning names it. A pin with commit `main` gives a record with no division and one `warning:` line saying the section has no full commit hash; the command still succeeds. | — |
+| B11, B23 | Local | A record edited by hand with an unknown field and a review of "X7" warns about both and still counts the good hand-written review of F1, which the next import-record keeps. A record with schemaVersion 2 warns and is left out of every count. Validation succeeds throughout. | — |
+| B14, B15, B16, B17 | Local | An entry citing F3 and F1 shows "Cited by 1 source repository." and its index record, at format 1.3.0, carries 1; the circuit breaker, citing no fact, carries none. After a re-export, citing only the superseded F3 shows "no source repository with a fact in force" and the count 0. | — |
+| B18, B20 | Local | Searching "Fare cache" gives the same output with and without the record, apart from the commit names; the snapshot is the same apart from the commit its links name, and carries no count. | — |
+| B19 | Local | Each of the three catalog-import skill copies mentions import-record, `--no-record` and `awaiting`, says reviews are recorded when the maintainer asks, and that no count or nudge sets strength. | What an agent actually does with the skill; the walkthrough covers that with a person. |
+| B21 | Local | The sample's record is sample content, so `init-catalog` removes it, and it holds at least one review and a fact awaiting review. | — |
+| B14, B16, B20 | Deployed | The latest release's index is at 1.3.0, the managed PostgreSQL entry carries a count of 1, every entry citing no fact carries none, and the snapshot carries none. | — |
+| B17, B21 | Deployed | On `main`, the managed PostgreSQL entry's evidence block opens with "Cited by 1 source repository.", and the sample's record has F1 in it and a review of F3. | — |
+| Q1 | Local | The evidence logic, both rules and the record reader import no network or process module and no Git or GitHub helper; import-record imports no network module or GitHub helper. | — |
+| Q4 | Inspection | Only the index format version changes in existing tests, plus the agreed count line and one added test (see the results in feature.md). | — |
+| Q5 | Local (`npm test`) | The toolkit's timing test: 100 records of 1,000 facts each add at most two seconds to validation. | — |

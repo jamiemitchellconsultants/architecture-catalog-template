@@ -317,3 +317,27 @@ test("#44 B14, B23: on main, the sample entry citing a fact shows its evidence o
   assert.match(text, /sample-org\/booking-service/);
   assert.match(text, /F2/);
 });
+
+/** The SampleCatalog's extract record, of the invented group its managed PostgreSQL entry cites (feature #60, B21). */
+const SAMPLE_RECORD = "catalog/evidence/sample-org-booking-knowledge.yml";
+
+test("#60 B14, B16, B20: the latest release's index carries the sample entry's count of source repositories, entries citing no fact carry none, and the snapshot carries none", { skip }, () => {
+  const { snapshot, index } = latestSnapshotAndIndex();
+  assert.equal(index.formatVersion, "1.3.0");
+  const record = index.records.find((item) => item.key === `entry:${FACT_ENTRY}`);
+  assert.equal(record.citedBySourceRepositories, 1);
+  const withoutFacts = index.records.filter((item) => item.type === "entry" && !item.sources.some((source) => Object.hasOwn(source, "fact")));
+  assert.ok(withoutFacts.length > 0);
+  for (const item of withoutFacts) assert.equal(Object.hasOwn(item, "citedBySourceRepositories"), false, item.key);
+  assert.doesNotMatch(JSON.stringify(snapshot), /citedBySourceRepositories/);
+});
+
+test("#60 B17, B21: on main, the sample entry's evidence block opens with its count, and the sample's extract record holds a fact awaiting review and a FactReview", { skip }, () => {
+  const read = (path) => Buffer.from(api(`repos/${DEPLOYED_REPOSITORY}/contents/${path}?ref=main`).content, "base64").toString("utf8");
+  assert.match(read(`catalog/technologies/${FACT_ENTRY}.md`), /\*\*Evidence of practice\*\*\n\nCited by 1 source repository\.\n/);
+  const record = read(SAMPLE_RECORD);
+  assert.match(record, /^schemaVersion: 1$/m);
+  assert.match(record, /^repository: "sample-org\/booking-knowledge"$/m);
+  assert.match(record, /- \{id: "F1", topic: "storage"\}/);
+  assert.match(record, /reviews:\n {2}- \{fact: "F3"/);
+});
