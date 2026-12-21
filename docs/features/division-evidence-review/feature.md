@@ -349,17 +349,17 @@ Each behaviour has a walkthrough here and an executable test: the local layer in
 
 | Id | Local walkthrough | Local executable | Deployed | Date | Who |
 | --- | --- | --- | --- | --- | --- |
-| B1, B3, B6, B13 | Pass (5 facts, 3 in force; F1, F3, F5 awaiting; notice counts 4) | Pass | Not applicable | 2026-12-21 | Claude (walkthrough with the CLI and executable); Jamie to confirm |
-| B7, B8, B4 | Pass (F99 refused, nothing written; Git user named; F3 superseded by F6 warned; 3 reviews kept) | Pass | Not applicable | 2026-12-21 | Claude; Jamie to confirm |
-| B5, B22, B11, B23 | Pass (354 days warned; 0 turns it off; "soon" warns and uses 90; unknown field and schemaVersion 2 warned, nothing failed) | Pass | Not applicable | 2026-12-21 | Claude; Jamie to confirm |
-| B9 | Pass (division recorded and named; "main" pin warned, record written) | Pass | Not applicable | 2026-12-21 | Claude; Jamie to confirm |
-| B2 | Pass (--no-record left the record) | Pass | Not applicable | 2026-12-21 | Claude; Jamie to confirm |
-| B14, B16, B17, B20 | Pass (block says 1 source repository; snapshot has no count) | Pass | Pass: release index-d084bdf is at 1.3.0, managed-postgresql has count 1, entries without facts have none, the snapshot has none, and main's block opens with the count | 2026-12-21 | Claude; Jamie to confirm |
+| B1, B3, B6, B13 | Pass (5 facts, 3 in force; F1, F3, F5 awaiting; notice counts 4) | Pass | Not applicable | 2026-12-21 | Claude (walkthrough with the CLI and executable); results confirmed by Jamie 2026-12-21 |
+| B7, B8, B4 | Pass (F99 refused, nothing written; Git user named; F3 superseded by F6 warned; 3 reviews kept) | Pass | Not applicable | 2026-12-21 | Claude; results confirmed by Jamie 2026-12-21 |
+| B5, B22, B11, B23 | Pass (354 days warned; 0 turns it off; "soon" warns and uses 90; unknown field and schemaVersion 2 warned, nothing failed) | Pass | Not applicable | 2026-12-21 | Claude; results confirmed by Jamie 2026-12-21 |
+| B9 | Pass (division recorded and named; "main" pin warned, record written) | Pass | Not applicable | 2026-12-21 | Claude; results confirmed by Jamie 2026-12-21 |
+| B2 | Pass (--no-record left the record) | Pass | Not applicable | 2026-12-21 | Claude; results confirmed by Jamie 2026-12-21 |
+| B14, B16, B17, B20 | Pass (block says 1 source repository; snapshot has no count) | Pass | Pass: release index-d084bdf is at 1.3.0, managed-postgresql has count 1, entries without facts have none, the snapshot has none, and main's block opens with the count | 2026-12-21 | Claude; results confirmed by Jamie 2026-12-21 |
 | B10, B12, B15, B18 | Executable only, as the walkthrough says | Pass | B12: #78 and #80 passed every required check with nudge warnings | 2026-12-21 | Claude |
 | B19 | Not yet followed with an agent | Pass (skill text) | Not applicable | — | Jamie to follow |
-| B21 | Pass (F1 awaiting, F2 cited, F3 reviewed) | Pass | Pass: the record is on main | 2026-12-21 | Claude; Jamie to confirm |
+| B21 | Pass (F1 awaiting, F2 cited, F3 reviewed) | Pass | Pass: the record is on main | 2026-12-21 | Claude; results confirmed by Jamie 2026-12-21 |
 | Q1, Q2, Q3 | — | Pass | Not applicable | 2026-12-21 | Claude |
 | Q4 | — | Inspection pass, as described | Not applicable | 2026-12-21 | Claude |
 | Q5 | — | Pass in `npm test` (CI runner on #80) | Not applicable | 2026-12-21 | Claude |
 
-The local layer (`npm run acceptance`) passes the 14 new tests; the 11 failures it reports also fail on a clean `main` in the cloud container (network). The deployed layer (`npm run acceptance:deployed`) passes 37 of 39, including both new tests, against release `index-d084bdf` published from #80's merge; the 2 failures need `npx` to download the contract check, which the cloud container cannot do, and the publication run for that merge passed its own contract check. Jamie has not yet approved the executable tests or confirmed the walkthroughs.
+The local layer (`npm run acceptance`) passes the 14 new tests; the 11 failures it reports also fail on a clean `main` in the cloud container (network). The deployed layer (`npm run acceptance:deployed`) passes 37 of 39, including both new tests, against release `index-d084bdf` published from #80's merge; the 2 failures need `npx` to download the contract check, which the cloud container cannot do, and the publication run for that merge passed its own contract check. Jamie confirmed the walkthrough results on 2026-12-21. Approval of the executable tests, and B19 followed with an agent, are still to come.
