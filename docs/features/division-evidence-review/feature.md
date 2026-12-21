@@ -331,7 +331,7 @@ Each behaviour has a walkthrough here and an executable test: the local layer in
 - **B9.** Commit a `confluence-import.json` in `$G` whose `divisionEvidence` pins `example-org/travel-division-ontology` at a full commit, fetch and record. Expected: `, through example-org/travel-division-ontology at a1b2c3d`, and `V` names the group "(via example-org/travel-division-ontology at a1b2c3d)". Change the pin's commit to `main`, fetch and record: the record is written without a division and a `warning:` line says the section has no full commit hash.
 - **B2.** `node scripts/catalog.mjs propose --branch scratch/evidence-walkthrough --route RepositoryImport --fetched "$D2" --no-record --dry-run`. Expected: "The extract record was left as it is, as --no-record asks." Without `--no-record` the record is refreshed (executable test).
 - **B10, B12, B15, B16, B18.** Covered by the executable tests; B12 is also shown by #78 and #80, whose only findings were nudge warnings and whose required checks all passed.
-- **B19.** With the agent, run the catalog-import skill on `$G` and choose a strength. Expected: it shows no count of repositories and no nudge state, and records a review only when you ask.
+- **B19.** Optional, with the agent: run the catalog-import skill on `$G` and choose a strength. Expected: it shows no count of repositories and no nudge state, and records a review only when you ask. Acceptance records B19 through the executable skill-text test (Jamie, 2026-12-21).
 - **B21.** Open `catalog/evidence/sample-org-booking-knowledge.yml`. Expected: F1 awaiting review, F2 cited by managed-postgresql, F3 reviewed. Deployed: the same on `main`.
 - **Finish.** Discard every fetched folder with `import-fetch --discard`, then `git switch - && git branch -D scratch/evidence-walkthrough`.
 
@@ -349,17 +349,17 @@ Each behaviour has a walkthrough here and an executable test: the local layer in
 
 | Id | Local walkthrough | Local executable | Deployed | Date | Who |
 | --- | --- | --- | --- | --- | --- |
-| B1, B3, B6, B13 | Pass (5 facts, 3 in force; F1, F3, F5 awaiting; notice counts 4) | Pass | Not applicable | 2026-12-21 | Claude (walkthrough with the CLI and executable); Jamie to confirm |
-| B7, B8, B4 | Pass (F99 refused, nothing written; Git user named; F3 superseded by F6 warned; 3 reviews kept) | Pass | Not applicable | 2026-12-21 | Claude; Jamie to confirm |
-| B5, B22, B11, B23 | Pass (354 days warned; 0 turns it off; "soon" warns and uses 90; unknown field and schemaVersion 2 warned, nothing failed) | Pass | Not applicable | 2026-12-21 | Claude; Jamie to confirm |
-| B9 | Pass (division recorded and named; "main" pin warned, record written) | Pass | Not applicable | 2026-12-21 | Claude; Jamie to confirm |
-| B2 | Pass (--no-record left the record) | Pass | Not applicable | 2026-12-21 | Claude; Jamie to confirm |
-| B14, B16, B17, B20 | Pass (block says 1 source repository; snapshot has no count) | Pass | Pass: release index-d084bdf is at 1.3.0, managed-postgresql has count 1, entries without facts have none, the snapshot has none, and main's block opens with the count | 2026-12-21 | Claude; Jamie to confirm |
+| B1, B3, B6, B13 | Pass (5 facts, 3 in force; F1, F3, F5 awaiting; notice counts 4) | Pass | Not applicable | 2026-12-21 | Claude (walkthrough with the CLI and executable); results confirmed by Jamie 2026-12-21 |
+| B7, B8, B4 | Pass (F99 refused, nothing written; Git user named; F3 superseded by F6 warned; 3 reviews kept) | Pass | Not applicable | 2026-12-21 | Claude; results confirmed by Jamie 2026-12-21 |
+| B5, B22, B11, B23 | Pass (354 days warned; 0 turns it off; "soon" warns and uses 90; unknown field and schemaVersion 2 warned, nothing failed) | Pass | Not applicable | 2026-12-21 | Claude; results confirmed by Jamie 2026-12-21 |
+| B9 | Pass (division recorded and named; "main" pin warned, record written) | Pass | Not applicable | 2026-12-21 | Claude; results confirmed by Jamie 2026-12-21 |
+| B2 | Pass (--no-record left the record) | Pass | Not applicable | 2026-12-21 | Claude; results confirmed by Jamie 2026-12-21 |
+| B14, B16, B17, B20 | Pass (block says 1 source repository; snapshot has no count) | Pass | Pass: release index-d084bdf is at 1.3.0, managed-postgresql has count 1, entries without facts have none, the snapshot has none, and main's block opens with the count | 2026-12-21 | Claude; results confirmed by Jamie 2026-12-21 |
 | B10, B12, B15, B18 | Executable only, as the walkthrough says | Pass | B12: #78 and #80 passed every required check with nudge warnings | 2026-12-21 | Claude |
-| B19 | Not yet followed with an agent | Pass (skill text) | Not applicable | — | Jamie to follow |
-| B21 | Pass (F1 awaiting, F2 cited, F3 reviewed) | Pass | Pass: the record is on main | 2026-12-21 | Claude; Jamie to confirm |
+| B19 | Covered by the executable skill-text test, as Jamie decided on 2026-12-21; #44's agent walkthrough of the same skill passed | Pass (skill text) | Not applicable | 2026-12-21 | Jamie (decision), Claude (executable) |
+| B21 | Pass (F1 awaiting, F2 cited, F3 reviewed) | Pass | Pass: the record is on main | 2026-12-21 | Claude; results confirmed by Jamie 2026-12-21 |
 | Q1, Q2, Q3 | — | Pass | Not applicable | 2026-12-21 | Claude |
 | Q4 | — | Inspection pass, as described | Not applicable | 2026-12-21 | Claude |
 | Q5 | — | Pass in `npm test` (CI runner on #80) | Not applicable | 2026-12-21 | Claude |
 
-The local layer (`npm run acceptance`) passes the 14 new tests; the 11 failures it reports also fail on a clean `main` in the cloud container (network). The deployed layer (`npm run acceptance:deployed`) passes 37 of 39, including both new tests, against release `index-d084bdf` published from #80's merge; the 2 failures need `npx` to download the contract check, which the cloud container cannot do, and the publication run for that merge passed its own contract check. Jamie has not yet approved the executable tests or confirmed the walkthroughs.
+The local layer (`npm run acceptance`) passes the 14 new tests; the 11 failures it reports also fail on a clean `main` in the cloud container (network). The deployed layer (`npm run acceptance:deployed`) passes 37 of 39, including both new tests, against release `index-d084bdf` published from #80's merge; the 2 failures need `npx` to download the contract check, which the cloud container cannot do, and the publication run for that merge passed its own contract check. Jamie confirmed the walkthrough results and approved the executable tests, through their plain-language summary, on 2026-12-21, and decided that the skill-text test covers B19.
