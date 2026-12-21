@@ -237,3 +237,129 @@ flowchart LR
 
 - [ADR 0015 — Extract records in the catalog feed the review nudge](../../adr/0015-extract-records-in-the-catalog-feed-the-review-nudge.md)
 - [ADR 0016 — Cited-by rollup in the index, not the snapshot](../../adr/0016-cited-by-rollup-in-the-index-not-the-snapshot.md)
+
+## [User] Runbook, user guide and acceptance
+
+Behaviour ids (B) and quality attribute ids (Q) are those in the Analyst section above. Terms follow [the ontology](../../ontology.md).
+
+### Runbook
+
+This feature adds no server, secret, workflow or credential. It adds the `import-record` subcommand, `propose --no-record`, the `catalog/evidence/` folder of `ExtractRecord` files, the optional `evidence` settings in `catalog/catalog.yml`, the `evidence-review` and `extract-records` rules (warnings only), an evidence line in the reviewer notice, and the `citedBySourceRepositories` field at index format 1.3.0. Everything in the [shared architecture catalog runbook](../shared-architecture-catalog/05-runbook.md) and the [contract snapshot runbook](../catalog-contract-snapshot/05-runbook.md) still applies, and #44's runbook in [repository-export-import](../repository-export-import/feature.md#runbook) covers fetching and citing.
+
+#### Environments
+
+| Environment | What it is | Used for |
+| --- | --- | --- |
+| Local build | A clone of `jamiemitchellconsultants/architecture-catalog-template` at `main` after the last build pull request (#80), with Node.js 24 and `npm ci` run. | The local layer of acceptance, with a local `GroupRepository` built from the extract fixtures. |
+| CI | `catalog-check` and `catalog-reviewer-notice` on a pull request. | The nudge's warnings and the reviewer notice's evidence line, as on #78 and #80. |
+| **Deployed (Published)** | The template repository's `main` and its latest `index-<short commit>` release, which publishes the `SampleCatalog`. | **This is the deployed environment that acceptance uses.** Its sample entry `managed-postgresql` cites fact F2 of `sample-org/booking-knowledge`, whose `ExtractRecord` is on `main`. |
+
+#### Deploy
+
+Merging each build pull request into `main` was the deployment; the publication that follows releases an index at format 1.3.0 with the sample's count. Catalogs made from the template take the change by syncing the toolkit, as architecture-catalog will. Nothing changes in a `GroupRepository` or a division. A catalog that wants a different old-extract age or number of listed ids adds, in `catalog/catalog.yml`:
+
+```yaml
+evidence:
+  oldAfterDays: 90    # 0 turns the old-extract warning off
+  listedFactIds: 10   # 0 lists every id
+```
+
+#### Operate
+
+| Task | Command | Notes |
+| --- | --- | --- |
+| Record a fetched group | `node scripts/catalog.mjs import-record --fetched <fetched folder>` | Writes or replaces `catalog/evidence/<key>.yml`, keeping every review (B1, B8). Names the division when the group's `divisionEvidence` pins one, and warns when a pin is present but unusable (B9). |
+| Review facts that support no entry | `node scripts/catalog.mjs import-record --repository <group> --review <F1,F2 or awaiting> [--reason "<text>"] [--reviewer <name>]` | The reviewer defaults to `git config user.name`; only an id the record lacks is refused (B7). |
+| Propose drafts and refresh the record | `node scripts/catalog.mjs propose ... --fetched <fetched folder>` | Add `--no-record` to leave the record as it is (B2). |
+| See the nudge | `node scripts/catalog.mjs validate --only rules --base origin/main` | Warnings only; validation still succeeds (B13). |
+| See the reviewer notice | `node scripts/catalog.mjs notice --base origin/main --print` | Prints the notice with its evidence line; posts nothing. |
+
+Health checks: `npm test` passes; the latest release's `semantic-index.json` has `"formatVersion": "1.3.0"` and `entry:managed-postgresql` has `"citedBySourceRepositories": 1`; `catalog/technologies/managed-postgresql.md` on `main` opens its "Evidence of practice" block with "Cited by 1 source repository."
+
+#### Recover
+
+| Symptom | Cause | Recovery |
+| --- | --- | --- |
+| A warning names a field of a file under `catalog/evidence/` | The record was edited by hand, or written by another toolkit version. | Correct the field by hand, or fetch the group and run import-record again; only the item at fault is skipped meanwhile (B11, B23). |
+| A warning says a record is left out of every count | It cannot be read, has another `schemaVersion`, names no repository, or names a repository another record names. | Fix or delete the file, or re-record the group. Nothing fails meanwhile. |
+| import-record warns that a group's `divisionEvidence` cannot be used | The group's `confluence-import.json` is not JSON, or its pin lacks a repository or a full commit hash. | Ask the group's owners to correct the pin (confluence-ontology-import writes it), fetch again and re-record. |
+| The old-extract warning is noise for a catalog | Groups are exported rarely by design. | Raise `evidence.oldAfterDays`, or set it to 0. |
+| A count on an entry page looks wrong | A citation names a fact its record shows superseded, or the record is out of date. | Fetch the group, run import-record, then `node scripts/catalog.mjs build`; the generated-text check catches a record committed without its build. |
+| A publication fails after this change | As in the shared runbook. | As in the shared runbook; the last good release stays latest. |
+
+### User guide
+
+#### For a catalog maintainer, with the catalog-import skill
+
+1. **Record what you fetched.** After fetching a group repository, ask the agent to record it, or run `import-record --fetched`. The catalog then holds an `ExtractRecord`: the revision, the `SourceRepository` and commit, when the extract last changed, and every fact with whether it is in force (B1). When you propose drafts from that fetch, the record is refreshed with them unless you say `--no-record` (B2). If the group came through a division, the record and every warning name the division and its commit (B9).
+2. **Read the nudge on your pull request.** `catalog-check` warns, never fails, about facts in force that no entry cites and nobody has reviewed (B3), entries citing a fact that is now superseded, naming the replacement and import-compare (B4), and extracts older than the catalog's age setting (B5). The reviewer notice carries one line with the counts, and counts cited groups the catalog has no record of (B6, B10). The same warnings print locally (B13).
+3. **Clear what you have reviewed.** Cite the facts an entry rests on. For facts that support no entry, record a `FactReview`, for several ids at once or for every fact awaiting review, with a reason if you want one (B7). A refresh keeps every review; when a reviewed fact is superseded, its replacements await review (B8).
+4. **Edit by hand when it is quicker.** A record is plain YAML. Anything the toolkit cannot use becomes a warning naming the file and field, only that item is skipped, and the next import-record keeps your reviews (B11, B23).
+5. **Tune the nudge.** Set `evidence.oldAfterDays` and `evidence.listedFactIds` in `catalog/catalog.yml`; 0 turns the age warning off or lists every id, and a bad value warns and uses the default (B22).
+6. **Strength stays yours.** The agent shows no count of repositories or nudge state when you choose a strength (B19), and search ignores both (B18).
+
+#### For a reviewer, reader or index consumer
+
+An entry that cites facts opens its "Evidence of practice" block with "Cited by N source repositories" ("1 source repository", or "no source repository with a fact in force"), counting distinct `SourceRepository` names without regard to case and leaving out citations of superseded facts (B14, B15, B17). The `SemanticIndex` carries the same number as `citedBySourceRepositories`; an entry citing no fact has neither (B16). The `CatalogSnapshot` is unchanged (B20). The `SampleCatalog`'s record of its invented group shows one fact awaiting review and one review, so the template's own pull requests show the nudge (B21).
+
+### Acceptance
+
+Each behaviour has a walkthrough here and an executable test: the local layer in `scripts/acceptance/division-evidence-review.acceptance.mjs` and the deployed layer at the end of `scripts/acceptance/deployed.acceptance.mjs`, which is template-only. What each test checks is summarised in plain language in [the acceptance tests' summary](../../../scripts/acceptance/README.md#feature-60-division-evidence-review-and-rollup).
+
+#### Setup
+
+- **Local:** a clone of the template at `main`, `npm ci`. Make a group repository from the fixtures and a scratch branch:
+  ```bash
+  G=$(mktemp -d) && cp -R scripts/catalog/fixtures/extract/v1/content "$G/" && mkdir "$G/pages" && printf '# Fares\n' > "$G/pages/fares.md"
+  git -C "$G" init -q -b main && git -C "$G" add -A && git -C "$G" commit -qm Export
+  git switch -c scratch/evidence-walkthrough
+  node scripts/catalog.mjs import-fetch --repository "$G"   # keep the fetched folder as D
+  ```
+  `V` below means `node scripts/catalog.mjs validate --only rules --base origin/main`. The `SampleCatalog`'s own record adds one warning throughout (F1 of sample-org/booking-knowledge awaiting review).
+- **Deployed:** `gh auth login`; the latest release of `jamiemitchellconsultants/architecture-catalog-template` and its `main`.
+
+#### Walkthroughs
+
+- **B1.** `node scripts/catalog.mjs import-record --fetched "$D"`. Expected: `catalog/evidence/<key>.yml: 5 facts, 3 in force, 0 reviews kept, extract last changed <date>`, and the file lists F1 to F5, F2 superseded (corrected, by F3) and F4 superseded (path-left).
+- **B3, B13.** `V`. Expected: 0 errors; a warning that 3 facts of the group in force (F1, F3, F5) are cited by no entry and have no `FactReview`, naming catalog-import.
+- **B6.** `node scripts/catalog.mjs notice --base origin/main --print`. Expected: one "Evidence awaiting review" line: 4 facts awaiting review (3 here and the sample's F1), 0 superseded, 0 old, 0 unrecorded, "None of this blocks the merge."
+- **B7.** `import-record --repository "$G" --review F1,F99 --reviewer Me`: refused, naming F99, nothing written. `--review F1 --reason "Cached by the platform team."` with no reviewer: names your Git user. `--review awaiting`: F3 and F5 reviewed. `V`: only the sample's warning remains.
+- **B14, B17, B20.** `node scripts/catalog.mjs new --kind technology --id fare-cache --title "Fare cache"`, fill it in (Permitted, domain `integration`) and paste `import-cite --dir "$D" --fact F3` and `--fact F1` under `sources`. Run `node scripts/catalog.mjs build`. Expected: its "Evidence of practice" block opens with "Cited by 1 source repository." Commit, then `node scripts/catalog.mjs snapshot --revision HEAD --repository jamiemitchellconsultants/architecture-catalog-template --out /tmp/catalog-snapshot.json`: no `citedBySourceRepositories` in it. The index's count is checked by the executable test locally and by the deployed layer.
+- **B4, B8.** Copy `scripts/catalog/fixtures/extract/v2/content` over `$G/content`, commit, fetch again as `D2` and `import-record --fetched "$D2"`. Expected: `6 facts, 3 in force, 3 reviews kept`. `V`: the entry is warned that F3 is superseded (lines-changed), replaced by F6, with import-compare; F6 awaits review. The block still says 1 source repository, because F1 is in force.
+- **B5, B22.** Set `exportedOn: "2026-01-01"` in the record by hand. `V`: a warning that the extract last changed on 2026-01-01, N days ago, more than 90, naming `evidence.oldAfterDays`. Add `evidence: {oldAfterDays: 0}` to `catalog/catalog.yml`: the warning goes. Set `oldAfterDays: soon`: a warning on `catalog/catalog.yml` that the default of 90 is used. Restore both files.
+- **B11, B23.** Add `note: "added by hand"` to the record: `V` warns that an `ExtractRecord` has no field "note" and still succeeds. Write `schemaVersion: 2` alone in `catalog/evidence/broken.yml`: warnings that it is left out of every count. Remove it and restore the record.
+- **B9.** Commit a `confluence-import.json` in `$G` whose `divisionEvidence` pins `example-org/travel-division-ontology` at a full commit, fetch and record. Expected: `, through example-org/travel-division-ontology at a1b2c3d`, and `V` names the group "(via example-org/travel-division-ontology at a1b2c3d)". Change the pin's commit to `main`, fetch and record: the record is written without a division and a `warning:` line says the section has no full commit hash.
+- **B2.** `node scripts/catalog.mjs propose --branch scratch/evidence-walkthrough --route RepositoryImport --fetched "$D2" --no-record --dry-run`. Expected: "The extract record was left as it is, as --no-record asks." Without `--no-record` the record is refreshed (executable test).
+- **B10, B12, B15, B16, B18.** Covered by the executable tests; B12 is also shown by #78 and #80, whose only findings were nudge warnings and whose required checks all passed.
+- **B19.** With the agent, run the catalog-import skill on `$G` and choose a strength. Expected: it shows no count of repositories and no nudge state, and records a review only when you ask.
+- **B21.** Open `catalog/evidence/sample-org-booking-knowledge.yml`. Expected: F1 awaiting review, F2 cited by managed-postgresql, F3 reviewed. Deployed: the same on `main`.
+- **Finish.** Discard every fetched folder with `import-fetch --discard`, then `git switch - && git branch -D scratch/evidence-walkthrough`.
+
+#### Quality attribute checks
+
+| Id | Kind of check | Expected |
+| --- | --- | --- |
+| Q1 | Executable (static) and inspection | The evidence logic, both rules and the record reader import no network, process, Git or GitHub module; import-record imports no network or GitHub module and reads only the fetched clone. |
+| Q2 | Executable | The same fetch records byte-identical files; the same catalog on the same day gives the same findings; the snapshot is unchanged by records. |
+| Q3 | Executable | One awaiting-review warning per group whatever its facts, and one evidence line in the notice. |
+| Q4 | Inspection | `git diff 9245886 origin/main` over tests that existed before the build changes only the index format version (1.2.0 to 1.3.0) in eight files, plus the agreed B17 count line in #44's evidence-block test and one added init-catalog test. |
+| Q5 | Executable | `scripts/catalog/rules/evidence-review.timing.test.mjs`: 100 records of 1,000 facts add at most two seconds to validation, in `npm test` on the CI runner. |
+
+#### Results
+
+| Id | Local walkthrough | Local executable | Deployed | Date | Who |
+| --- | --- | --- | --- | --- | --- |
+| B1, B3, B6, B13 | Pass (5 facts, 3 in force; F1, F3, F5 awaiting; notice counts 4) | Pass | Not applicable | 2026-12-21 | Claude (walkthrough with the CLI and executable); Jamie to confirm |
+| B7, B8, B4 | Pass (F99 refused, nothing written; Git user named; F3 superseded by F6 warned; 3 reviews kept) | Pass | Not applicable | 2026-12-21 | Claude; Jamie to confirm |
+| B5, B22, B11, B23 | Pass (354 days warned; 0 turns it off; "soon" warns and uses 90; unknown field and schemaVersion 2 warned, nothing failed) | Pass | Not applicable | 2026-12-21 | Claude; Jamie to confirm |
+| B9 | Pass (division recorded and named; "main" pin warned, record written) | Pass | Not applicable | 2026-12-21 | Claude; Jamie to confirm |
+| B2 | Pass (--no-record left the record) | Pass | Not applicable | 2026-12-21 | Claude; Jamie to confirm |
+| B14, B16, B17, B20 | Pass (block says 1 source repository; snapshot has no count) | Pass | Pass: release index-d084bdf is at 1.3.0, managed-postgresql has count 1, entries without facts have none, the snapshot has none, and main's block opens with the count | 2026-12-21 | Claude; Jamie to confirm |
+| B10, B12, B15, B18 | Executable only, as the walkthrough says | Pass | B12: #78 and #80 passed every required check with nudge warnings | 2026-12-21 | Claude |
+| B19 | Not yet followed with an agent | Pass (skill text) | Not applicable | — | Jamie to follow |
+| B21 | Pass (F1 awaiting, F2 cited, F3 reviewed) | Pass | Pass: the record is on main | 2026-12-21 | Claude; Jamie to confirm |
+| Q1, Q2, Q3 | — | Pass | Not applicable | 2026-12-21 | Claude |
+| Q4 | — | Inspection pass, as described | Not applicable | 2026-12-21 | Claude |
+| Q5 | — | Pass in `npm test` (CI runner on #80) | Not applicable | 2026-12-21 | Claude |
+
+The local layer (`npm run acceptance`) passes the 14 new tests; the 11 failures it reports also fail on a clean `main` in the cloud container (network). The deployed layer (`npm run acceptance:deployed`) passes 37 of 39, including both new tests, against release `index-d084bdf` published from #80's merge; the 2 failures need `npx` to download the contract check, which the cloud container cannot do, and the publication run for that merge passed its own contract check. Jamie has not yet approved the executable tests or confirmed the walkthroughs.
