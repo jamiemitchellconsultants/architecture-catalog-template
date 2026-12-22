@@ -6,7 +6,7 @@ it carries, and which technologies are preferred, supported, or required by an e
 
 This repository holds the catalog toolkit: AI-assisted authoring, validation, a static semantic
 index and contract snapshot published after every merge, and developer-guided intake from
-Confluence using confluence-ontology-import. Proposed entries go through pull-request review, with
+Confluence using [Knowledge Harvester](https://github.com/jamiemitchellconsultants/knowledge-harvester). Proposed entries go through pull-request review, with
 references to the source material where applicable. Its own `catalog/` holds a synthetic sample
 catalog for an invented organisation, so its releases are a working public example.
 
