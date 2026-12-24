@@ -12,12 +12,31 @@ import { serializeDocument } from "./markdown.mjs";
 import { loadCatalog } from "./model.mjs";
 import { workingTreeSource } from "./sources.mjs";
 
+/** The temporary folders this process made, to delete when it ends. */
+const madeDirs = [];
+
+/** Deletes every folder tempDir made in this process. Reports a folder it cannot delete. */
+function deleteMadeDirs() {
+  for (const dir of madeDirs) {
+    try {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+    } catch (error) {
+      console.error(`could not delete the temporary folder ${dir}: ${error.message}`);
+    }
+  }
+}
+
 /**
+ * Makes a temporary folder that is deleted when this process ends, whether it passed, failed or
+ * crashed. `node --test` runs each test file in a process of its own.
  * @param {string} [prefix]
  * @returns {string} A new empty folder under the system's temporary folder.
  */
 export function tempDir(prefix = "catalog-test-") {
-  return mkdtempSync(join(tmpdir(), prefix));
+  if (madeDirs.length === 0) process.once("exit", deleteMadeDirs);
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  madeDirs.push(dir);
+  return dir;
 }
 
 /**

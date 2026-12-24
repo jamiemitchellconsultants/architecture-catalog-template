@@ -154,6 +154,19 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # The tests get a system temporary folder of their own, which must be empty when they end. npm
+      # keeps Node's compile cache in the system temporary folder unless it is told where to put it.
+      - run: mkdir "$RUNNER_TEMP/tests"
       - run: npm test
         env:
           CATALOG_CONTRACT_NETWORK: "1"
+          TMPDIR: ${{ runner.temp }}/tests
+          NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile-cache
+      - name: Check that the tests left no temporary folders
+        run: |
+          left="$(ls -A "$RUNNER_TEMP/tests")"
+          if [ -n "$left" ]; then
+            echo "Make temporary folders with tempDir (scripts/catalog/test-support.mjs). The tests left these behind:" >&2
+            echo "$left" >&2
+            exit 1
+          fi
