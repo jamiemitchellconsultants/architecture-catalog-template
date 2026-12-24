@@ -53,6 +53,7 @@ This document records what was asked, what was decided, why, and what followed.
 | [43](#entry-build-60-increment-05-the-skill-and-the-sample) | 2026-12-21 | Build #60 increment 05: the skill and the sample | product | Teach the catalog-import skill the import-record flow, with the relaxed review options, and keep it from recording a review unless the maintainer asks, because a review records the maintainer's judgement. |
 | [44](#entry-build-60-increment-06-evidence-through-a-division) | 2026-12-21 | Build #60 increment 06: evidence through a division | product | Read `divisionEvidence` from the group's `confluence-import.json` at the revision being recorded. Copy its repository and commit into the `ExtractRecord`, and name that division in the nudge's warnings. |
 | [45](#entry-skip-catalog-checks-on-narrative-proposal-pull-requests) | 2026-12-21 | Skip catalog checks on narrative proposal pull requests | product | A `catalog-scope` job decides whether a pull request is a narrative proposal: an `automation/narrative-pr-*` branch, opened by `github-actions[bot]`, changing only `Narrative.md` or files under `narrative/`. |
+| [46](#entry-test-delete-every-temporary-folder-the-tests-create) | 2026-12-24 | test: delete every temporary folder the tests create | product | The test helper that makes temporary folders deletes the ones its own process made when that process ends. It never deletes by name pattern, so it cannot touch another run's folders. |
 
 ---
 
@@ -1300,3 +1301,27 @@ A `catalog-scope` job decides whether a pull request is a narrative proposal: an
 ## Consequences
 
 Narrative proposals show only the checks that can say something about them and cost one short scoping job instead of four catalog jobs. Every other pull request waits a few seconds longer, because the catalog jobs other than the secret scan now start after `catalog-scope`. The skip relies on GitHub treating a job skipped by its condition as a passing required check. `.project-narrative.json` is deliberately not on the narrative-only list, so a proposal that changes the configuration runs the full check. The same pattern is not applied to `feature-gate`, which comes from the init-repo kit and stays identical across repositories.
+
+---
+
+<a id="entry-test-delete-every-temporary-folder-the-tests-create"></a>
+
+## Entry 46 — 2026-12-24 — test: delete every temporary folder the tests create
+
+*Kind: product. Status: accepted.*
+
+## Context
+
+The toolkit's tests made folders in the system temporary folder and never deleted them. On one Mac, tens of thousands of catalog test folders were among the more than 700,000 items that built up there and slowed other tools.
+
+## Decision
+
+The test helper that makes temporary folders deletes the ones its own process made when that process ends. It never deletes by name pattern, so it cannot touch another run's folders. CI runs the tests with an empty temporary folder and fails if anything is left in it.
+
+## Consequences
+
+A new test that leaves a temporary folder behind fails the toolkit tests. A run killed by a signal can still leave folders, and existing leftovers are not cleared. Catalogs made from this template get the change at their next toolkit sync.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_013oCLaPZLaQCP7uwFBRcCfW
