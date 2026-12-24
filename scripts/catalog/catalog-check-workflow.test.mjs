@@ -109,5 +109,13 @@ test("B7: the contract check is part of catalog-validation, at the pull request'
 test("B3, Q2: the toolkit tests run the real contract check, so every pull request measures it", () => {
   const job = read(".github/workflows/catalog-check.yml").jobs["catalog-toolkit-tests"];
   const step = job.steps.find((s) => s.run === "npm test");
-  assert.deepEqual(step.env, { CATALOG_CONTRACT_NETWORK: "1" });
+  assert.equal(step.env.CATALOG_CONTRACT_NETWORK, "1");
+});
+
+test("the toolkit tests run in a temporary folder of their own, and a later step fails if anything is left in it", () => {
+  const { steps } = read(".github/workflows/catalog-check.yml").jobs["catalog-toolkit-tests"];
+  const at = steps.findIndex((s) => s.run === "npm test");
+  assert.equal(steps[at].env.TMPDIR, "${{ runner.temp }}/tests");
+  const check = steps.slice(at + 1).find((s) => (s.run ?? "").includes('ls -A "$RUNNER_TEMP/tests"'));
+  assert.match(check.run, /exit 1/);
 });
